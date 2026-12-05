@@ -223,6 +223,8 @@ class StoryEngine:
         else:
             if option.goto not in self.project.scenes:
                 raise StoryError(f"Unknown scene {option.goto!r}")
+            if option.goto != self.state.scene:
+                self.state.stage = {}  # characters belong to the scene they were shown in
             self.state.scene = option.goto
             self.state.index = option.step
         return self._run()
@@ -234,10 +236,13 @@ class StoryEngine:
 
     # -- running ---------------------------------------------------------------
     def _goto(self, scene_id: str) -> None:
+        """Start a scene from its first step. Characters on stage are cleared, so a
+        character only appears in the scenes that show them. Background and music carry on."""
         if scene_id not in self.project.scenes:
             raise StoryError(f"Unknown scene {scene_id!r}")
         self.state.scene = scene_id
         self.state.index = 0
+        self.state.stage = {}
 
     def _text(self, text: str) -> str:
         def sub(match: re.Match[str]) -> str:

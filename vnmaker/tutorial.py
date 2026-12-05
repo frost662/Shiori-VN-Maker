@@ -317,7 +317,9 @@ SECTIONS: list[dict[str, Any]] = [
             ]),
             ("h", "Show character (show)"),
             ("list", [
-                ("Character", "Who appears."),
+                ("Character", "Who appears. A character only stays on stage within the scene that shows them: "
+                              "each scene starts with an empty stage, so show them again in every scene they appear in. "
+                              "Hide character removes them from the stage."),
                 ("Expression", "Which sprite of the character to show."),
                 ("Where", "Left, centre or right on the stage, or a far-left and far-right position."),
                 ("Fine tune", "A slider to nudge the position between the named places."),
