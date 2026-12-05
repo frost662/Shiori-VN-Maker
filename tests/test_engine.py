@@ -104,7 +104,7 @@ def test_save_and_restore_mid_story():
     ev = other.restore(snap)
     assert ev.text == "You were kind. trust=3"
     assert other.variables["trust"] == 3
-    assert other.stage["ann"].pos == "left"
+    assert other.stage == {}  # "kind" is a new scene, so Ann has left the stage
     assert other.advance().text == "Good ending."
     assert other.state.backlog[-1] == ("", "Good ending.")
 
