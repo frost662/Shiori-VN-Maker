@@ -335,7 +335,7 @@ class ProjectsWindow(QDialog):
         title.setObjectName("h1")
         top.addWidget(title)
         top.addStretch(1)
-        version = QLabel("Version 0.1.0")
+        version = QLabel("Version 0.1.1")
         version.setObjectName("dim")
         top.addWidget(version)
         root.addLayout(top)

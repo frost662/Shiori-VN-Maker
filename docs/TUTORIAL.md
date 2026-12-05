@@ -115,7 +115,7 @@ The bottom edge shows which scene and step are selected, and whether everything 
 - **Play from the start**: Plays the story from its first scene, including unsaved edits. Shortcut F5.
 - **Play from this scene**: Plays starting at the scene you have selected. Shortcut F6.
 - **Story map…**: Opens the picture of how the scenes connect. Shortcut Ctrl+M. See the Story map section.
-- **Game buttons and config screen…**: Sets up the button bar on the game screen and the options on the config screen. See the Button bar and Config screen sections.
+- **Game buttons and config screen…**: Sets up the button bar on the game screen, the options on the config screen, and the look of the config screen. The Dialogue box tab sets the box the story's text appears in: its colour and opacity, its border, corner rounding, height, distance from the bottom and sides, the space around the text, and the text sizes. A live preview shows it.
 - **Game icon…**: Chooses the picture used as the game's icon: it shows on the player window, and on the program (.exe) when you export. Pictures are copied into assets. Remove game icon goes back to the default. A square picture works best.
 - **Title screen…**: Sets up the title screen: its picture, music, buttons, look, gallery and help. See the Title screen section.
 

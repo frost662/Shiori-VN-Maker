@@ -21,6 +21,7 @@ from PySide6.QtGui import (
 
 from .engine import ChoiceEvent, SayEvent
 from .model import POSITIONS, Project
+from .textbox import clean_textbox
 
 
 def stage_x(pos) -> float:
@@ -88,11 +89,12 @@ class Renderer:
             )
         return self._sprite_cache[rel]
 
-    def wrap(self, text: str, width: int) -> list[str]:
-        key = (text, width)
+    def wrap(self, text: str, width: int, font: QFont | None = None) -> list[str]:
+        font = font or self.text_font
+        key = (text, width, font.pixelSize(), font.family())
         if key in self._wrap_cache:
             return self._wrap_cache[key]
-        fm = QFontMetrics(self.text_font)
+        fm = QFontMetrics(font)
         lines: list[str] = []
         for paragraph in text.split("\n"):
             current = ""
@@ -174,17 +176,34 @@ class Renderer:
         p.restore()
 
     # ---------------------------------------------------------------- textbox
-    def paint_textbox(self, p: QPainter, ev: SayEvent, shown: float, blink: bool = True) -> None:
-        box = QRectF(48, self.H - 236, self.W - 96, 200)
+    def textbox_settings(self) -> dict:
+        """The dialogue box settings the story uses (see vnmaker/textbox.py)."""
+        return clean_textbox(self.project.ui.get("dialogue_box"))
+
+    def paint_textbox(self, p: QPainter, ev: SayEvent, shown: float, blink: bool = True,
+                      box_settings: dict | None = None) -> None:
+        cfg = box_settings or self.textbox_settings()
+        text_font = QFont(self.text_font)
+        text_font.setPixelSize(int(cfg["text_size"]))
+        name_font = QFont(self.name_font)
+        name_font.setPixelSize(int(cfg["name_size"]))
+        side, height = cfg["side"], cfg["height"]
+        box = QRectF(side, self.H - cfg["bottom"] - height, self.W - 2 * side, height)
+        radius = cfg["radius"]
         path = QPainterPath()
-        path.addRoundedRect(box, 22, 22)
-        p.fillPath(path, QColor(12, 12, 28, 205))
-        p.setPen(QPen(QColor(255, 255, 255, 120), 2))
-        p.drawPath(path)
+        path.addRoundedRect(box, radius, radius)
+        fill = QColor(cfg["fill"])
+        fill.setAlphaF(float(cfg["fill_opacity"]))
+        p.fillPath(path, fill)
+        if cfg["border_width"] > 0:
+            border = QColor(cfg["border"])
+            border.setAlphaF(float(cfg["border_opacity"]))
+            p.setPen(QPen(border, cfg["border_width"]))
+            p.drawPath(path)
 
         if ev.speaker:
-            p.setFont(self.name_font)
-            width = QFontMetrics(self.name_font).horizontalAdvance(ev.speaker) + 52
+            p.setFont(name_font)
+            width = QFontMetrics(name_font).horizontalAdvance(ev.speaker) + 52
             tag = QRectF(box.left() + 28, box.top() - 26, width, 52)
             tag_path = QPainterPath()
             tag_path.addRoundedRect(tag, 14, 14)
@@ -195,13 +214,14 @@ class Renderer:
             p.setPen(QColor(255, 255, 255))
             p.drawText(tag, Qt.AlignCenter, ev.speaker)
 
-        p.setFont(self.text_font)
-        p.setPen(QColor(255, 255, 255))
-        inner = box.adjusted(40, 36, -40, -16)
-        line_h = QFontMetrics(self.text_font).lineSpacing() + 4
+        p.setFont(text_font)
+        p.setPen(QColor(cfg["text_color"]))
+        inset = cfg["inset"]
+        inner = box.adjusted(inset, 36, -inset, -16)
+        line_h = QFontMetrics(text_font).lineSpacing() + 4
         remaining = int(shown)
         y = inner.top()
-        for line in self.wrap(ev.text, int(inner.width())):
+        for line in self.wrap(ev.text, int(inner.width()), text_font):
             if remaining <= 0:
                 break
             p.drawText(

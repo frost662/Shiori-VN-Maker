@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from .style_widgets import ColourButton, FontPicker
+from .textbox_ui import TextboxTab
 from ..ui_config import (
     ALL_ACTIONS,
     DEFAULT_SETTINGS,
@@ -445,10 +446,12 @@ def edit_game_ui(parent, doc) -> bool:
     buttons_tab = ButtonBarTab(clean_shortcuts(project.ui.get("shortcuts")), look["accent"])
     config_tab = ConfigTab(settings_defs(project.ui.get("settings")))
     look_tab = LookTab(doc, project.ui.get("config_style"))
+    box_tab = TextboxTab(doc, project.ui.get("dialogue_box"))
     tabs = QTabWidget()
     tabs.addTab(buttons_tab, "Button bar")
     tabs.addTab(config_tab, "Config screen")
     tabs.addTab(look_tab, "Look")
+    tabs.addTab(box_tab, "Dialogue box")
 
     box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
     box.accepted.connect(dialog.accept)
@@ -462,8 +465,10 @@ def edit_game_ui(parent, doc) -> bool:
     shortcuts = buttons_tab.result()
     settings = config_tab.result()
     style = look_tab.result()
+    box = box_tab.result()
     with doc.edit(key="game-ui"):
         doc.project.ui["shortcuts"] = shortcuts
         doc.project.ui["settings"] = settings
         doc.project.ui["config_style"] = style
+        doc.project.ui["dialogue_box"] = box
     return True
