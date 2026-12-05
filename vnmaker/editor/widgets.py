@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QButtonGroup,
     QFrame,
     QHBoxLayout,
@@ -12,6 +13,14 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+
+def fit_combo(box: QComboBox) -> QComboBox:
+    """A dropdown that never widens its row: a long file name shrinks to an elided name instead."""
+    box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    box.setMinimumContentsLength(8)
+    box.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+    return box
 
 
 class FlowLayout(QLayout):

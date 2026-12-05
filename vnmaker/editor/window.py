@@ -37,6 +37,15 @@ from .blocks import BLOCK_ICON, CATEGORY_COLORS, TYPE_LABELS, BlockList, build_a
 from .icons import icon, icon_toggle
 from .theme import T, apply_theme
 from .widgets import FlowLayout, chip, ghost_button
+from .projects import (
+    SAMPLE,
+    STORY_ROOT,
+    ProjectsWindow,
+    ask_new_story,
+    list_stories,
+    recent_stories,
+    remember_story,
+)
 from .document import Document
 from .inspector import BlockInspector
 from .panels import AssetsPanel, CharactersPanel, ScenesPanel, VariablesPanel
@@ -384,6 +393,7 @@ class MainWindow(QMainWindow):
         action(story, "Story map…", self.show_story_map, "Ctrl+M")
         action(story, "Game buttons and config screen…", self.edit_game_ui)
         action(story, "Title screen…", self.edit_title_screen)
+        action(story, "Story version…", self.edit_version)
         action(story, "Game icon…", self.edit_game_icon)
         action(story, "Remove game icon", self.remove_game_icon)
 
@@ -426,7 +436,8 @@ class MainWindow(QMainWindow):
         self.stage.update()
 
     def _update_title(self) -> None:
-        self.setWindowTitle(f"{self.doc.project.title}[*] — Shiori VN Maker")
+        version = f" v{self.doc.project.version}" if self.doc.project.version else ""
+        self.setWindowTitle(f"{self.doc.project.title}{version}[*] — Shiori VN Maker")
         self.setWindowModified(self.doc.dirty)
         self.undo_action.setEnabled(self.doc.can_undo)
         self.redo_action.setEnabled(self.doc.can_redo)
@@ -490,21 +501,20 @@ class MainWindow(QMainWindow):
     def new_project(self) -> None:
         if not self.maybe_save():
             return
-        folder = QFileDialog.getExistingDirectory(self, "Choose an empty folder for your new story")
-        if not folder:
-            return
-        if (Path(folder) / f"story{PROJECT_EXT}").exists():
-            QMessageBox.warning(self, "Folder in use", "That folder already has a story in it. Pick another one.")
-            return
-        title, ok = QInputDialog.getText(self, "New story", "What is your story called?", text="My Story")
-        if ok and title.strip():
-            self.load_document(Document.create_new(Path(folder), title.strip()))
-            self.save()
+        doc = ask_new_story(self)
+        if doc is not None:
+            self.load_document(doc)
+
+    def edit_version(self) -> None:
+        version, ok = QInputDialog.getText(self, "Story version", "Version (for example 1.0):",
+                                           text=self.doc.project.version)
+        if ok and version.strip() and version.strip() != self.doc.project.version:
+            self.doc.set_version(version.strip())
 
     def open_project(self) -> None:
         if not self.maybe_save():
             return
-        file, _ = QFileDialog.getOpenFileName(self, "Open a story", "", f"Stories (*{PROJECT_EXT})")
+        file, _ = QFileDialog.getOpenFileName(self, "Open a story", str(STORY_ROOT), f"Stories (*{PROJECT_EXT})")
         if file:
             self.open_path(Path(file))
 
@@ -658,90 +668,6 @@ class MainWindow(QMainWindow):
         )
 
 
-SAMPLE = Path(__file__).resolve().parents[2] / "samples" / "rainy_station" / f"story{PROJECT_EXT}"
-MAX_RECENT = 6
-
-
-def recent_stories(settings: QSettings | None = None) -> list[str]:
-    settings = settings or QSettings("VNMaker", "Editor")
-    items = settings.value("recent", []) or []
-    if isinstance(items, str):
-        items = [items]
-    return [p for p in items if Path(p).is_file()][:MAX_RECENT]
-
-
-def remember_story(path: Path, settings: QSettings | None = None) -> None:
-    settings = settings or QSettings("VNMaker", "Editor")
-    items = [str(path)] + [p for p in recent_stories(settings) if p != str(path)]
-    settings.setValue("recent", items[:MAX_RECENT])
-
-
-class WelcomeDialog(QDialog):
-    """First screen: start new, open, try the example, or pick a recent story."""
-
-    def __init__(self, recent: list[str]):
-        super().__init__()
-        self.setWindowTitle("Shiori VN Maker")
-        self.setMinimumWidth(520)
-        self.choice = ""  # "new", "open", "example" or "recent"
-        self.path = ""
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(28, 24, 28, 24)
-        lay.setSpacing(10)
-        title = QLabel("◆ Shiori VN Maker")
-        title.setObjectName("h1")
-        lay.addWidget(title)
-        sub = QLabel("Make a visual novel by dragging pictures and writing dialogue. No coding.")
-        sub.setObjectName("dim")
-        sub.setWordWrap(True)
-        lay.addWidget(sub)
-        lay.addSpacing(8)
-        row = QHBoxLayout()
-        for key, text, glyph, primary in (("new", "New story", "new", True), ("open", "Open…", "open", False),
-                                          ("example", "Try the example", "play", False)):
-            b = QPushButton(text)
-            b.setIcon(icon(glyph, T.on_accent if primary else T.dim, 18))
-            if primary:
-                b.setProperty("accent", True)
-            b.setMinimumHeight(40)
-            b.clicked.connect(lambda _=False, k=key: self._pick(k))
-            row.addWidget(b)
-        lay.addLayout(row)
-        self.recent_list = QListWidget()
-        if recent:
-            lay.addSpacing(10)
-            lbl = QLabel("RECENT")
-            lbl.setObjectName("sectionTitle")
-            lay.addWidget(lbl)
-            for p in recent:
-                item = QListWidgetItem(f"{Path(p).parent.name}   ·   {p}")
-                item.setData(Qt.UserRole, p)
-                self.recent_list.addItem(item)
-            self.recent_list.setMaximumHeight(34 * min(len(recent), 5) + 8)
-            self.recent_list.itemActivated.connect(lambda it: self._pick("recent", it.data(Qt.UserRole)))
-            self.recent_list.itemClicked.connect(lambda it: self._pick("recent", it.data(Qt.UserRole)))
-            lay.addWidget(self.recent_list)
-
-    def _pick(self, key: str, path: str = "") -> None:
-        self.choice, self.path = key, path
-        self.accept()
-
-
-def _new_story_dialogs(parent=None) -> Document | None:
-    folder = QFileDialog.getExistingDirectory(parent, "Choose an empty folder for your new story")
-    if not folder:
-        return None
-    if (Path(folder) / f"story{PROJECT_EXT}").exists():
-        QMessageBox.warning(parent, "Folder in use", "That folder already has a story in it. Pick another one.")
-        return None
-    title, ok = QInputDialog.getText(parent, "New story", "What is your story called?", text="My Story")
-    if not ok or not title.strip():
-        return None
-    doc = Document.create_new(Path(folder), title.strip())
-    doc.save()
-    return doc
-
-
 def run_editor(path: str | Path | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     apply_theme(app)
@@ -751,19 +677,15 @@ def run_editor(path: str | Path | None = None) -> int:
             doc = Document.open(Path(path))
         else:
             while doc is None:
-                welcome = WelcomeDialog(recent_stories())
-                if welcome.exec() != QDialog.Accepted:
+                projects = ProjectsWindow(list_stories())
+                if projects.exec() != QDialog.Accepted:
                     return 0
-                if welcome.choice == "new":
-                    doc = _new_story_dialogs()
-                elif welcome.choice == "open":
-                    file, _ = QFileDialog.getOpenFileName(None, "Open a story", "", f"Stories (*{PROJECT_EXT})")
-                    if file:
-                        doc = Document.open(Path(file))
-                elif welcome.choice == "example":
+                if projects.choice == "new":
+                    doc = ask_new_story(None)
+                elif projects.choice == "example":
                     doc = Document.open(SAMPLE)
-                elif welcome.choice == "recent":
-                    doc = Document.open(Path(welcome.path))
+                elif projects.choice == "recent":
+                    doc = Document.open(Path(projects.path))
     except ProjectError as exc:
         QMessageBox.critical(None, "Can't open that story", str(exc))
         return 1

@@ -55,8 +55,9 @@ SECTIONS: list[dict[str, Any]] = [
             ("p", "This walk-through builds a tiny story with one character and one choice. Follow it once and the "
                   "rest of the editor will make sense."),
             ("steps", [
-                "Choose New story from the welcome window (or File > New story…). Pick an empty folder, then type "
-                "a title. The editor creates a story.vnproj file and an assets folder in that folder.",
+                "Choose New story on the first screen (or File > New story…). Type a story name and a version, such "
+                "as 1.0, then press Create story. Your story is made in the Story folder next to Shiori VN Maker, "
+                "with its story.vnproj file and an assets folder.",
                 "Open the Files panel (the picture icon on the far left). Drag a picture from Windows Explorer onto "
                 "the list. It is copied into the story's assets folder. Do this for a background, for example a "
                 "room, and for a character picture.",
@@ -108,7 +109,8 @@ SECTIONS: list[dict[str, Any]] = [
         "blocks": [
             ("h", "File"),
             ("list", [
-                ("New story…", "Creates a new story in an empty folder you choose. Shortcut Ctrl+N."),
+                ("New story…", "Asks for a story name and version, then makes the story in the Story folder. "
+                               "Shortcut Ctrl+N."),
                 ("Open story…", "Opens a story.vnproj file. Shortcut Ctrl+O."),
                 ("Export game…", "Makes a zip of the finished game, laid out like Ren'Py's: one folder with "
                                  "<Name>.exe to double-click (it holds the whole program in one file), and a game folder with "
@@ -134,6 +136,8 @@ SECTIONS: list[dict[str, Any]] = [
                 ("Add step", "Submenu with every step type. Each one is added after the selected step."),
                 ("Add dialogue", "Adds a dialogue line after the selected step. Shortcut Ctrl+Return."),
                 ("Story title…", "Changes the title shown on the title screen and in the window title."),
+                ("Story version…", "Changes the story's version, such as 1.0. It shows in the window title and in "
+                                   "your stories list. Undo works on it."),
                 ("Check story for problems", "Looks through the whole story and lists every mistake. Shortcut F7."),
                 ("Play from the start", "Plays the story from its first scene, including unsaved edits. Shortcut F5."),
                 ("Play from this scene", "Plays starting at the scene you have selected. Shortcut F6."),

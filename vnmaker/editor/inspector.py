@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSlider,
     QVBoxLayout,
     QWidget,
@@ -33,6 +34,7 @@ from ..model import COMPARATORS, POSITIONS, ProjectError
 from .blocks import CMP_LABELS, SET_VERBS, TYPE_LABELS, position_label
 from .document import AUDIO_EXTS, IMAGE_EXTS, Document
 from .icons import badge
+from .widgets import fit_combo
 
 CUSTOM = "__custom__"
 
@@ -45,7 +47,8 @@ class BlockInspector(QScrollArea):
         self.index = -1
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.NoFrame)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        # a row wider than the panel scrolls sideways instead of being cut off at the edge
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.rebuild()
 
     def set_block(self, scene_id: str, index: int) -> None:
@@ -66,7 +69,7 @@ class BlockInspector(QScrollArea):
         self.doc.update_block(self.scene_id, self.index, structural=True, **fields)
 
     def _combo(self, items: list[tuple[str, object]], current, on_change) -> QComboBox:
-        box = QComboBox()
+        box = fit_combo(QComboBox())
         for label, data in items:
             box.addItem(label, data)
         i = box.findData(current)
@@ -100,6 +103,7 @@ class BlockInspector(QScrollArea):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._combo(items, current, on_change), 1)
         browse = QPushButton("Browse…")
+        browse.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
 
         def pick() -> None:
             exts = IMAGE_EXTS if kind == "image" else AUDIO_EXTS

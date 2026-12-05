@@ -26,7 +26,8 @@ STARTING THE EDITOR
 1. Double-click start_editor.bat.
 2. The first time, it sets itself up. This takes a few minutes. After that it
    opens straight away.
-3. The editor opens on the welcome screen.
+3. The projects window opens. It lists your stories, which are kept in the
+   Story folder next to Shiori VN Maker. Double-click a story to open it.
 
 Tip: you can drag a story.vnproj file onto start_editor.bat to open that story.
 
@@ -45,11 +46,13 @@ MAKE YOUR FIRST STORY
 The tutorial inside the editor is the full guide. Press F1 to open it.
 These steps give you a quick start:
 
-1. Choose New story from the welcome screen (or File > New story). Pick an
-   empty folder and type a title. The editor makes a story.vnproj file and an
-   assets folder there.
+1. Choose New story. Type a story name and a version, such as 1.0, then press
+   Create story. Your story is made in the Story folder, as Story\<your name>,
+   with its story.vnproj file and an assets folder.
 2. Open the Files panel (the picture icon on the far left). Drag a background
    picture from Windows Explorer onto the list. Do the same for a character.
+   To rename a picture or sound, double-click it. Every step that uses it is
+   updated to the new name.
 3. Open the Characters panel (the person icon). Click Add, type a name, then
    drag a character picture onto the Sprites box.
 4. Open the Scenes panel. Select the scene the story starts in and press
@@ -117,6 +120,7 @@ play_sample.bat     plays the example story
 _setup.bat          sets up the editor (run automatically by the launchers above)
 requirements.txt    the Python parts the editor needs
 samples\            the example story, Rainy Station
+Story\              your stories, made with New story (one folder each)
 vnmaker\            the program's source code
 tools\              helper scripts for the sample and the tutorial
 docs\               the tutorial as a Markdown file

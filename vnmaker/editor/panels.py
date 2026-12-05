@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 from PySide6.QtCore import QMimeData, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QColorDialog,
@@ -203,6 +203,12 @@ def panel_header(title: str, hint: str = "") -> QWidget:
     return box
 
 
+def _fit_names(view: QListWidget) -> None:
+    """Long names wrap onto more lines instead of running past the panel edge."""
+    view.setWordWrap(True)
+    view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+
+
 def _warn(parent: QWidget, title: str, text: str) -> None:
     QMessageBox.warning(parent, title, text)
 
@@ -218,6 +224,7 @@ class ScenesPanel(QWidget):
         layout.setContentsMargins(6, 6, 6, 6)
         layout.addWidget(panel_header("Scenes", "The chapters of your story. Double-click a name to rename it."))
         self.list = QListWidget()
+        _fit_names(self.list)
         self.list.itemSelectionChanged.connect(self._on_select)
         self.list.itemChanged.connect(self._on_renamed)
         layout.addWidget(self.list, 1)
@@ -321,6 +328,7 @@ class CharactersPanel(QWidget):
         layout.setContentsMargins(6, 6, 6, 6)
         layout.addWidget(panel_header("Characters", "Add people, then drop their pictures on them as sprites."))
         self.chars = QListWidget()
+        _fit_names(self.chars)
         self.chars.setMaximumHeight(130)
         self.chars.itemSelectionChanged.connect(self._refresh_sprites)
         self.chars.itemChanged.connect(self._on_char_renamed)
@@ -337,7 +345,8 @@ class CharactersPanel(QWidget):
         self.sprites.setWordWrap(True)
         self.sprites.files_dropped.connect(self.add_sprites_from_files)
         self.sprites.asset_dropped.connect(lambda rel: self.add_sprite_from_asset(rel))
-        self.sprites.itemChanged.connect(self._on_sprite_renamed)
+        # sprites are renamed in a dialog: an in-place editor is too wide for the picture tiles
+        self.sprites.itemDoubleClicked.connect(lambda _item: self.request_rename_sprite())
         layout.addWidget(self.sprites, 1)
         layout.addLayout(_buttons(("Add sprite…", self.request_add_sprite), ("Remove sprite", self.request_remove_sprite)))
         self._ids: list[str] = []
@@ -388,7 +397,6 @@ class CharactersPanel(QWidget):
                 item = QListWidgetItem(thumbnail(self.doc, rel), tag)
                 item.setData(Qt.UserRole, f"{cid}/{tag}")
                 item.setData(Qt.UserRole + 1, tag)
-                item.setFlags(item.flags() | Qt.ItemIsEditable)
                 item.setToolTip(rel)
                 self.sprites.addItem(item)
         else:
@@ -467,17 +475,19 @@ class CharactersPanel(QWidget):
         if cid and item:
             self.doc.remove_sprite(cid, item.data(Qt.UserRole + 1))
 
-    def _on_sprite_renamed(self, item: QListWidgetItem) -> None:
+    def request_rename_sprite(self) -> None:
         cid = self.current_character()
-        old, new = item.data(Qt.UserRole + 1), item.text().strip()
-        if not cid or not new or new == old:
-            self._refresh_sprites()
+        item = self.sprites.currentItem()
+        if not cid or not item:
+            return
+        old = item.data(Qt.UserRole + 1)
+        new, ok = QInputDialog.getText(self, "Rename sprite", "New name for this sprite:", text=old)
+        if not ok or not new.strip() or new.strip() == old:
             return
         try:
-            self.doc.rename_sprite(cid, old, new)
+            self.doc.rename_sprite(cid, old, new.strip())
         except ProjectError as exc:
             _warn(self, "Can't rename", str(exc))
-            self._refresh_sprites()
 
 
 # ---------------------------------------------------------------------------
@@ -487,7 +497,7 @@ class AssetsPanel(QWidget):
         self.doc = doc
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
-        layout.addWidget(panel_header("Files", "Drop pictures and sounds here from Explorer, then drag them onto the stage."))
+        layout.addWidget(panel_header("Files", "Drop pictures and sounds here from Explorer, then drag them onto the stage. Double-click a name to rename it."))
         top = QHBoxLayout()
         top.addWidget(QLabel("Show"))
         self.filter = QComboBox()
@@ -503,6 +513,7 @@ class AssetsPanel(QWidget):
         self.list.setWordWrap(True)
         self.list.setSelectionMode(QAbstractItemView.SingleSelection)
         self.list.files_dropped.connect(self._on_files_dropped)
+        self.list.itemDoubleClicked.connect(lambda _item: self.request_rename())
         layout.addWidget(self.list, 1)
         layout.addLayout(_buttons(("Import files…", self.request_import), ("Remove", self.request_remove)))
         doc.assets_changed.connect(self.refresh)
@@ -517,10 +528,29 @@ class AssetsPanel(QWidget):
             rels += self.doc.list_assets("audio")
         self.list.clear()
         for rel in rels:
-            item = QListWidgetItem(thumbnail(self.doc, rel), Path(rel).name)
+            item = QListWidgetItem(thumbnail(self.doc, rel), self._short(Path(rel).name))
             item.setData(Qt.UserRole, rel)
-            item.setToolTip(rel)
+            item.setToolTip(f"{rel}\nDouble-click to rename")
             self.list.addItem(item)
+
+    def _short(self, name: str) -> str:
+        """A file name that fits under its picture; the full name is in the tooltip."""
+        return QFontMetrics(self.list.font()).elidedText(name, Qt.ElideMiddle, 104)
+
+    def request_rename(self) -> None:
+        item = self.list.currentItem()
+        if not item:
+            return
+        rel = item.data(Qt.UserRole)
+        path = Path(rel)
+        new, ok = QInputDialog.getText(self, "Rename file", "New name (the extension stays the same):",
+                                       text=path.stem)
+        if not ok or new.strip() == path.stem:
+            return
+        try:
+            self.doc.rename_asset(rel, new)
+        except ProjectError as exc:
+            _warn(self, "Can't rename that file", str(exc))
 
     def import_files(self, paths: list[Path]) -> tuple[list[str], list[str]]:
         added, errors = [], []

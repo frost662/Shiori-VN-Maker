@@ -129,6 +129,7 @@ class Scene:
 @dataclass
 class Project:
     title: str = "Untitled Story"
+    version: str = "1.0"  # the author's version of the story, shown in the editor and the story list
     width: int = 1280
     height: int = 720
     start: str = ""
@@ -167,6 +168,7 @@ class Project:
         data: dict[str, Any] = {
             "format": FORMAT_VERSION,
             "title": self.title,
+            "version": self.version,
             "resolution": [self.width, self.height],
             "start": self.start,
             "variables": dict(self.variables),
@@ -189,6 +191,7 @@ class Project:
         width, height = raw.get("resolution", [1280, 720])
         project = cls(
             title=raw.get("title", "Untitled Story"),
+            version=raw["version"] if isinstance(raw.get("version"), str) and raw["version"] else "1.0",
             width=int(width),
             height=int(height),
             start=raw.get("start", ""),

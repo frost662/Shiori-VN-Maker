@@ -62,6 +62,7 @@ from ..ui_config import (
     title_layout,
 )
 from .style_widgets import BOX_FIELDS, ColourButton, StyleForm, text_fields
+from .widgets import fit_combo
 
 ANCHOR_CHOICES = [("Top", "top"), ("Centre", "center"), ("Bottom", "bottom"), ("Left", "left"), ("Right", "right")]
 SIZE_CHOICES = [("Small", "small"), ("Medium", "medium"), ("Large", "large")]
@@ -102,7 +103,7 @@ def _asset_combo(doc, kind: str, empty_text: str | None, current: str) -> QCombo
     if current and current not in files:
         combo.addItem(f"{current} (missing)", current)
     combo.setCurrentIndex(max(0, combo.findData(current)))
-    return combo
+    return fit_combo(combo)
 
 
 class TitlePreview(QWidget):
@@ -853,7 +854,7 @@ SAVE_LABELS = {
     "show_thumbnail": "Show the saved picture", "show_number": "Show the slot number",
     "show_date": "Show the date", "show_text": "Show the story line", "empty_text": "Text on an empty slot",
     "text_size": "Text size", "heading_size": "Heading size", "heading_color": "Heading colour",
-    "text_color": "Text colour", "accent_color": "Highlight colour (links, slot under the pointer)",
+    "text_color": "Text colour", "accent_color": "Highlight colour",
     "page_color": "Page button colour", "page_active_color": "Current page colour",
     "page_text_color": "Page text colour", "page_radius": "Page corner rounding",
     "background_color": "Background colour", "background_image": "Background picture",
@@ -893,6 +894,8 @@ class SaveTab(QWidget):
         forms.addWidget(standard, 0, Qt.AlignRight)
         forms.addStretch(1)
         scroll = QScrollArea()
+        # a row wider than the panel scrolls sideways instead of being cut off at the edge
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         scroll.setWidgetResizable(True)
         scroll.setWidget(forms_host)
 

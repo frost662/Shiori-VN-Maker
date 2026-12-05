@@ -24,7 +24,7 @@ AUDIO_EXTS = {".wav", ".ogg", ".mp3", ".flac", ".m4a"}
 FONT_EXTS_SET = set(FONT_EXTS)  # custom fonts, used by the title screen and config screen
 UNDO_LIMIT = 100
 COALESCE_SECONDS = 1.5
-PROJECT_FIELDS = ("title", "width", "height", "start", "characters", "variables", "scenes", "ui", "icon")
+PROJECT_FIELDS = ("title", "version", "width", "height", "start", "characters", "variables", "scenes", "ui", "icon")
 
 
 def slug(text: str, fallback: str = "item") -> str:
@@ -62,10 +62,10 @@ class Document(QObject):
 
     # ------------------------------------------------------------ construction
     @classmethod
-    def create_new(cls, folder: Path, title: str = "Untitled Story") -> "Document":
+    def create_new(cls, folder: Path, title: str = "Untitled Story", version: str = "1.0") -> "Document":
         folder = Path(folder)
         (folder / "assets").mkdir(parents=True, exist_ok=True)
-        project = Project(title=title, root=folder)
+        project = Project(title=title, version=version, root=folder)
         project.add_scene("start", "Start")
         doc = cls(project, folder / "story.vnproj")
         doc.set_dirty(True)
@@ -228,6 +228,41 @@ class Document(QObject):
     def set_title(self, title: str) -> None:
         with self.edit(key="title"):
             self.project.title = title
+
+    def set_version(self, version: str) -> None:
+        with self.edit(key="version"):
+            self.project.version = version
+
+    def rename_asset(self, rel: str, new_stem: str) -> str:
+        """Rename a picture or sound file and update every step, sprite and setting that uses it.
+
+        Renaming moves the file on disk, which undo can't reverse, so the undo history is cleared.
+        Returns the new relative path.
+        """
+        old_path = self.project.asset_path(rel)
+        if not old_path.is_file():
+            raise ProjectError(f"{Path(rel).name} is not in the project folder any more.")
+        clean = re.sub(r'[\\/:*?"<>|]+', "_", new_stem.strip()).strip(" .")
+        if not clean:
+            raise ProjectError("Give the file a name.")
+        new_rel = (Path(rel).parent / f"{clean}{old_path.suffix}").as_posix()
+        if new_rel == rel:
+            return rel
+        new_path = self.project.asset_path(new_rel)
+        if new_path.exists():
+            raise ProjectError(f"There is already a file called {new_path.name} in assets.")
+        old_path.rename(new_path)
+        data = self.project.to_dict()
+        _rewrite_strings(data, rel, new_rel)
+        renamed = Project.from_dict(data, root=self.project.root)
+        for name in PROJECT_FIELDS:
+            setattr(self.project, name, getattr(renamed, name))
+        self._undo.clear()
+        self._redo.clear()
+        self.set_dirty(True)
+        self._version += 1
+        self.assets_changed.emit()
+        return new_rel
 
     def set_icon(self, rel: str) -> None:
         """Use the picture at ``rel`` (under assets/) as the game icon; "" removes it."""
@@ -473,3 +508,20 @@ class Document(QObject):
     # ---------------------------------------------------------------- preview
     def preview(self, scene_id: str, index: int) -> State:
         return StoryEngine(self.project).preview(scene_id, index)
+
+
+def _rewrite_strings(obj: Any, old: str, new: str) -> None:
+    """Replace every string value equal to ``old`` with ``new``, anywhere inside nested dicts and lists."""
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if value == old and isinstance(value, str):
+                obj[key] = new
+            else:
+                _rewrite_strings(value, old, new)
+    elif isinstance(obj, list):
+        for i, value in enumerate(obj):
+            if value == old and isinstance(value, str):
+                obj[i] = new
+            else:
+                _rewrite_strings(value, old, new)
+

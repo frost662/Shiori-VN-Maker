@@ -1,38 +1,17 @@
-<h1 align="center">Shiori VN Maker</h1>
+# Shiori VN Maker (Python + PySide6)
 
-<p align="center">
-  <b>Make a visual novel without writing code.</b><br>
-  Drag pictures and sounds into place, write the dialogue, and export a finished game as one zip.
-</p>
+A visual novel maker and player written entirely in Python. No browser, no web UI,
+and no coding needed to make a story: you build it with drag and drop.
 
-<p align="center">
-  <img alt="Windows" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6">
-  <img alt="Python" src="https://img.shields.io/badge/python-3.9%2B-3776AB">
-  <img alt="PySide6" src="https://img.shields.io/badge/GUI-PySide6-41CD52">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.1.0-8A7CFF">
-</p>
-
-<p align="center">
-  <img src="docs/images/editor.png" alt="The Shiori VN Maker editor, with the Rainy Station sample open" width="860">
-</p>
-
-## Why Shiori
-
-- **No coding.** Scenes, dialogue, characters, choices and variables are all built in the editor.
-- **Plays where you build it.** Press F5 to play the story at any point, and F7 to check it for mistakes first.
-- **Ready for players.** File > Export game makes a zip with one `.exe` and a game folder. Players need nothing
-  else installed.
-- **Your style.** Title screen, buttons, gallery, save and load screens, fonts and colours can all be changed.
-- **Built-in help.** Press F1 for the full tutorial, with search.
-
-<p align="center">
-  <img src="docs/images/title-screen.png" alt="The title screen of the sample story" width="640">
-</p>
+**Version 0.1.0.** The engine, player, drag-and-drop editor, story map, game buttons, config screen,
+title screen, gallery, save and load screens, game icon, and export to a Windows game (`.exe` in a zip)
+are all in place.
 
 ## Download
 
-Get the latest build from the [Releases](../../releases) page. Unzip the whole folder and read `readme.txt`
-inside it. It covers setup, making a first story, exporting a game and troubleshooting.
+Get the latest zip from the **Releases** page on GitHub, unzip the whole folder, and read `readme.txt`
+inside it. That file is written for players and story makers on Windows and covers everything needed to
+start: setup, making a first story, exporting a game and troubleshooting.
 
 ## Quick start on Windows
 
@@ -169,7 +148,8 @@ vnmaker/editor/panels.py     scenes, characters, files and variables panels
 vnmaker/editor/stage.py      stage preview: drop target, draggable characters
 vnmaker/editor/blocks.py     step list
 vnmaker/editor/inspector.py  per-step forms
-vnmaker/editor/window.py     main window, toolbar, welcome screen, preview play, story check
+vnmaker/editor/window.py     main window, toolbar, menus, preview play, story check
+vnmaker/editor/projects.py   the projects window, New story, the Story folder and story versions
 vnmaker/editor/theme.py      colours and stylesheet (change the look here)
 vnmaker/editor/graph.py      story map: scene boxes, arrows, drag to arrange
 vnmaker/editor/game_ui.py    dialog for the button bar, config options and look
@@ -199,7 +179,3 @@ tests/                    engine, player and editor tests (headless)
 
 Done: one-click export to a Windows `.exe` (PyInstaller), game icon.
 Next: templates and themes.
-
-## License
-
-No license has been chosen yet.

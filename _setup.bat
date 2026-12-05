@@ -1,11 +1,16 @@
 @echo off
 rem Internal helper used by the other .bat files.
-rem Finds Python, builds a private environment (.venv) on the first run,
-rem and installs what Shiori VN Maker needs into it. Nothing else on your PC is touched.
+rem Finds Python, builds a private environment (.venv) on the first run, and installs what
+rem requirements.txt lists. Nothing else on your PC is touched. Later runs skip straight through.
 cd /d "%~dp0"
 
-if exist ".venv\Scripts\python.exe" goto have_env
+rem Fast path: the environment already matches requirements.txt. Nothing is printed.
+if not exist ".venv\Scripts\python.exe" goto make_env
+fc /b requirements.txt ".venv\installed.txt" >nul 2>&1
+if not errorlevel 1 exit /b 0
 
+:make_env
+if exist ".venv\Scripts\python.exe" goto install
 set "PYCMD="
 py -3 --version >nul 2>&1
 if not errorlevel 1 set "PYCMD=py -3"
@@ -24,15 +29,14 @@ echo.
 %PYCMD% -m venv .venv
 if errorlevel 1 goto failed
 
-:have_env
-".venv\Scripts\python.exe" -c "import PySide6, PyInstaller" >nul 2>&1
-if not errorlevel 1 goto check_maker
+:install
 echo Downloading what Shiori VN Maker needs: the window toolkit (PySide6) and the program builder
 echo (PyInstaller, which makes the game's .exe). This is a few hundred MB, please wait...
 echo.
 ".venv\Scripts\python.exe" -m pip install --upgrade pip
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt
 if errorlevel 1 goto failed
+copy /y requirements.txt ".venv\installed.txt" >nul
 
 :check_maker
 ".venv\Scripts\python.exe" -c "import vnmaker.editor.window, vnmaker.player"
@@ -60,9 +64,8 @@ exit /b 1
 
 :failed
 echo.
-echo Something went wrong during setup. The message above says what.
-echo Common fixes: check your internet connection and try again, or install
-echo Python 3.12 from https://www.python.org/downloads/ and delete the .venv folder here.
+echo Setup did not finish. Check your internet connection and run the file again.
+echo If it keeps failing, delete the .venv folder in this folder and try again.
 echo.
 pause
 exit /b 1

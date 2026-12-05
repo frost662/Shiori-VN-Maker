@@ -55,7 +55,7 @@ Install the requirements once with pip, then use the commands below from the pro
 
 This walk-through builds a tiny story with one character and one choice. Follow it once and the rest of the editor will make sense.
 
-1. Choose New story from the welcome window (or File > New story…). Pick an empty folder, then type a title. The editor creates a story.vnproj file and an assets folder in that folder.
+1. Choose New story on the first screen (or File > New story…). Type a story name and a version, such as 1.0, then press Create story. Your story is made in the Story folder next to Shiori VN Maker, with its story.vnproj file and an assets folder.
 2. Open the Files panel (the picture icon on the far left). Drag a picture from Windows Explorer onto the list. It is copied into the story's assets folder. Do this for a background, for example a room, and for a character picture.
 3. Open the Characters panel (the person icon). Click Add, type a name, then drag a character picture onto the Sprites box. A file named mira_smile.png becomes an expression called smile.
 4. Open the Scenes panel. Select the scene the story should begin in and press Start here. Double-click its name to rename it, for example Intro.
@@ -91,7 +91,7 @@ The bottom edge shows which scene and step are selected, and whether everything 
 
 ### File
 
-- **New story…**: Creates a new story in an empty folder you choose. Shortcut Ctrl+N.
+- **New story…**: Asks for a story name and version, then makes the story in the Story folder. Shortcut Ctrl+N.
 - **Open story…**: Opens a story.vnproj file. Shortcut Ctrl+O.
 - **Export game…**: Makes a zip of the finished game, laid out like Ren'Py's: one folder with <Name>.exe to double-click (it holds the whole program in one file), and a game folder with the story file and every picture and sound. Players need nothing else. The setup installs PyInstaller, which builds the .exe. Export works on the story as it is now. Saves are kept in the player's user data, not in the game folder.
 - **Save**: Saves the story. Shortcut Ctrl+S. Saving writes the whole story file atomically, so a crash cannot leave a half-written file.
@@ -109,6 +109,7 @@ The bottom edge shows which scene and step are selected, and whether everything 
 - **Add step**: Submenu with every step type. Each one is added after the selected step.
 - **Add dialogue**: Adds a dialogue line after the selected step. Shortcut Ctrl+Return.
 - **Story title…**: Changes the title shown on the title screen and in the window title.
+- **Story version…**: Changes the story's version, such as 1.0. It shows in the window title and in your stories list. Undo works on it.
 - **Check story for problems**: Looks through the whole story and lists every mistake. Shortcut F7.
 - **Play from the start**: Plays the story from its first scene, including unsaved edits. Shortcut F5.
 - **Play from this scene**: Plays starting at the scene you have selected. Shortcut F6.
