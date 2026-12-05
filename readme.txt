@@ -48,7 +48,8 @@ These steps give you a quick start:
 
 1. Choose New story. Type a story name and a version, such as 1.0, then press
    Create story. Your story is made in the Story folder, as Story\<your name>,
-   with its story.vnproj file and an assets folder.
+   with its story.vnproj file and an assets folder. On the first screen, select
+   a story and click Rename story… or Change version… to change it later.
 2. Open the Files panel (the picture icon on the far left). Drag a background
    picture from Windows Explorer onto the list. Do the same for a character.
    To rename a picture or sound, double-click it. Every step that uses it is
@@ -61,7 +62,8 @@ These steps give you a quick start:
    and choose the character, its expression and where it stands.
 6. Click Dialogue, choose who speaks, and type a line.
 7. Click Choice to give the reader a decision. Type the question and the two
-   options, and say which scene each option leads to.
+   options. Each option leads to the next step, to another step of the same
+   scene, or to the start of another scene, and can change a variable.
 8. Press F5 to play your story. Press F7 at any time to check it for mistakes.
 9. Press Ctrl+S to save. Ctrl+Z undoes your last change.
 

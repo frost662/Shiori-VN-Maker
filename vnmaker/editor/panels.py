@@ -11,9 +11,10 @@ import html
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QMimeData, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QMimeData, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
+    QAbstractItemDelegate,
     QAbstractItemView,
     QColorDialog,
     QComboBox,
@@ -30,13 +31,13 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
+    QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from ..engine import coerce
 from ..model import ProjectError
 from .document import AUDIO_EXTS, IMAGE_EXTS, Document
 from .icons import icon as ui_icon
@@ -203,6 +204,26 @@ def panel_header(title: str, hint: str = "") -> QWidget:
     return box
 
 
+class RenameDelegate(QStyledItemDelegate):
+    """In-place rename editor: Enter (also the keypad's) saves, Escape drops the change."""
+
+    def createEditor(self, parent, option, index):
+        editor = super().createEditor(parent, option, index)
+        editor.installEventFilter(self)
+        return editor
+
+    def eventFilter(self, editor: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.KeyPress and isinstance(editor, QWidget):
+            if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+                self.commitData.emit(editor)
+                self.closeEditor.emit(editor, QAbstractItemDelegate.SubmitModelCache)
+                return True
+            if event.key() == Qt.Key_Escape:
+                self.closeEditor.emit(editor, QAbstractItemDelegate.RevertModelCache)
+                return True
+        return super().eventFilter(editor, event)
+
+
 def _fit_names(view: QListWidget) -> None:
     """Long names wrap onto more lines instead of running past the panel edge."""
     view.setWordWrap(True)
@@ -225,6 +246,7 @@ class ScenesPanel(QWidget):
         layout.addWidget(panel_header("Scenes", "The chapters of your story. Double-click a name to rename it."))
         self.list = QListWidget()
         _fit_names(self.list)
+        self.list.setItemDelegate(RenameDelegate(self.list))
         self.list.itemSelectionChanged.connect(self._on_select)
         self.list.itemChanged.connect(self._on_renamed)
         layout.addWidget(self.list, 1)
@@ -330,6 +352,7 @@ class CharactersPanel(QWidget):
         self.chars = QListWidget()
         _fit_names(self.chars)
         self.chars.setMaximumHeight(130)
+        self.chars.setItemDelegate(RenameDelegate(self.chars))
         self.chars.itemSelectionChanged.connect(self._refresh_sprites)
         self.chars.itemChanged.connect(self._on_char_renamed)
         layout.addWidget(self.chars)
@@ -719,6 +742,7 @@ class VariablesPanel(QWidget):
         self.table.setColumnWidth(1, 86)
         self.table.setColumnWidth(2, 76)
         self.table.setMinimumHeight(140)
+        self.table.setItemDelegate(RenameDelegate(self.table))
         self.table.itemChanged.connect(self._on_changed)
         self.table.currentCellChanged.connect(lambda *_a: self._show_details())
         layout.addWidget(self.table, 1)

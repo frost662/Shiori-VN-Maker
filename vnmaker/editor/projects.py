@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -53,8 +54,12 @@ def remember_story(path: Path, settings: QSettings | None = None) -> None:
     settings.setValue("recent", items[:MAX_RECENT])
 
 
-def story_error(name: str, version: str) -> str:
-    """Why a story can't be created with this name and version, or "" when it can."""
+def story_error(name: str, version: str, *, current: Path | None = None, moves: bool = True) -> str:
+    """Why a story can't be called this name with this version, or "" when it can.
+
+    ``current`` is the folder the story is in now (so it may keep its own name).
+    ``moves=False`` means the folder stays where it is, so only the name itself is checked.
+    """
     name = name.strip()
     if not name:
         return "Give your story a name."
@@ -70,12 +75,57 @@ def story_error(name: str, version: str) -> str:
         return "Give the story a version, such as 1.0."
     if len(version) > 20:
         return "The version should be short, such as 1.0 or 0.2 beta."
+    if not moves:
+        return ""
     folder = STORY_ROOT / name
+    if current is not None and folder == current:
+        return ""
     if (folder / f"story{PROJECT_EXT}").exists():
         return f"There is already a story called {name}. Pick another name."
     if folder.exists() and any(folder.iterdir()):
         return f"The folder Story\\{name} already has other files in it. Pick another name."
     return ""
+
+
+def _remember_path_change(old: Path, new: Path, settings: QSettings | None = None) -> None:
+    """Point the recent list at the story's new file (its folder may have been renamed)."""
+    settings = settings or _settings()
+    raw = settings.value("recent", []) or []
+    if isinstance(raw, str):
+        raw = [raw]
+    items = [str(new) if p == str(old) else p for p in raw]
+    if str(new) not in items:
+        items.insert(0, str(new))
+    unique = list(dict.fromkeys(items))
+    settings.setValue("recent", unique[:MAX_RECENT])
+
+
+def rename_story(story: "StoryInfo", name: str, version: str) -> Path:
+    """Change a story's name and version. Stories in the Story folder get their folder renamed too.
+
+    Returns the story's file afterwards. Raises ProjectError with the reason when it can't.
+    """
+    name, version = name.strip(), version.strip()
+    in_root = story.path.parent.parent == STORY_ROOT
+    problem = story_error(name, version, current=story.path.parent if in_root else None, moves=in_root)
+    if problem:
+        raise ProjectError(problem)
+    doc = Document.open(story.path)
+    if doc.project.title != name:
+        doc.set_title(name)
+    if doc.project.version != version:
+        doc.set_version(version)
+    doc.save()
+    new_path = story.path
+    if in_root and story.path.parent.name != name:
+        target = STORY_ROOT / name
+        try:
+            story.path.parent.rename(target)
+        except OSError as exc:
+            raise ProjectError(f"Couldn't rename the folder. Close anything that is using it and try again. ({exc})") from exc
+        new_path = target / story.path.name
+        _remember_path_change(story.path, new_path)
+    return new_path
 
 
 def create_story(name: str, version: str) -> Document:
@@ -156,6 +206,79 @@ def ask_new_story(parent=None) -> Document | None:
     if dialog.exec() != QDialog.Accepted:
         return None
     return create_story(*dialog.values())
+
+
+class EditStoryDialog(QDialog):
+    """Rename a story and change its version, from the start window."""
+
+    def __init__(self, story: "StoryInfo", parent=None):
+        super().__init__(parent)
+        self.story = story
+        self.in_root = story.path.parent.parent == STORY_ROOT
+        self.setWindowTitle("Edit story")
+        self.setMinimumWidth(460)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 20, 24, 20)
+        lay.setSpacing(12)
+        head = QLabel("Edit story")
+        head.setObjectName("h1")
+        lay.addWidget(head)
+        note = QLabel(
+            "The new name also renames the story's folder in the Story folder."
+            if self.in_root else
+            "This story is kept outside the Story folder, so only its name and version change."
+        )
+        note.setObjectName("dim")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignLeft)
+        self.name_edit = QLineEdit(story.title)
+        self.version_edit = QLineEdit(story.version or "1.0")
+        form.addRow("Story name", self.name_edit)
+        form.addRow("Version", self.version_edit)
+        lay.addLayout(form)
+        self.location = QLabel()
+        self.location.setObjectName("dim")
+        self.location.setWordWrap(True)
+        lay.addWidget(self.location)
+        self.error = QLabel()
+        self.error.setWordWrap(True)
+        self.error.setStyleSheet(f"color: {T.bad};")
+        lay.addWidget(self.error)
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
+        self.save_button = QPushButton("Save changes")
+        self.save_button.setProperty("accent", True)
+        self.save_button.setDefault(True)
+        buttons.addButton(self.save_button, QDialogButtonBox.AcceptRole)
+        buttons.rejected.connect(self.reject)
+        self.save_button.clicked.connect(self._accept)
+        lay.addWidget(buttons)
+        self.name_edit.textChanged.connect(self._refresh)
+        self.version_edit.textChanged.connect(self._refresh)
+        self._refresh()
+
+    def values(self) -> tuple[str, str]:
+        return self.name_edit.text().strip(), self.version_edit.text().strip()
+
+    def _problem(self) -> str:
+        name, version = self.values()
+        return story_error(name, version, current=self.story.path.parent if self.in_root else None,
+                           moves=self.in_root)
+
+    def _refresh(self) -> None:
+        name, _version = self.values()
+        if self.in_root:
+            self.location.setText(f"Folder: Story\\{name}" if name else "")
+        else:
+            self.location.setText(f"Folder stays: {self.story.path.parent}")
+        problem = self._problem()
+        self.error.setText(problem)
+        self.save_button.setEnabled(not problem)
+
+    def _accept(self) -> None:
+        if not self._problem():
+            self.accept()
 
 
 @dataclass
@@ -254,21 +377,28 @@ class ProjectsWindow(QDialog):
         self.list.setCursor(Qt.PointingHandCursor)
         self.list.itemActivated.connect(self._open_item)
         self.list.itemDoubleClicked.connect(self._open_item)
-        for story in stories:
-            item = QListWidgetItem()
-            item.setData(Qt.UserRole, str(story.path))
-            item.setSizeHint(QSize(0, 64))
-            self.list.addItem(item)
-            self.list.setItemWidget(item, self._row(story))
+        self.list.itemSelectionChanged.connect(self._refresh_buttons)
+        self._fill(stories)
         root.addWidget(self.list, 1)
-        if not stories:
-            self.list.hide()
-            empty = QLabel("No stories yet. Click New story to make your first one, "
-                           "or try the example to see how a story is built.")
-            empty.setObjectName("dim")
-            empty.setWordWrap(True)
-            empty.setAlignment(Qt.AlignCenter)
-            root.addWidget(empty, 1)
+        self.empty = QLabel("No stories yet. Click New story to make your first one, "
+                            "or try the example to see how a story is built.")
+        self.empty.setObjectName("dim")
+        self.empty.setWordWrap(True)
+        self.empty.setAlignment(Qt.AlignCenter)
+        root.addWidget(self.empty, 1)
+        self.list.setVisible(bool(stories))
+        self.empty.setVisible(not stories)
+
+        manage = QHBoxLayout()
+        self.rename_button = QPushButton("Rename story…")
+        self.rename_button.clicked.connect(self._edit_selected)
+        self.version_button = QPushButton("Change version…")
+        self.version_button.clicked.connect(self._edit_selected)
+        manage.addWidget(self.rename_button)
+        manage.addWidget(self.version_button)
+        manage.addStretch(1)
+        root.addLayout(manage)
+        self._refresh_buttons()
 
         footer = QHBoxLayout()
         where = QLabel("Your stories are kept in the Story folder, next to Shiori VN Maker.")
@@ -280,6 +410,43 @@ class ProjectsWindow(QDialog):
         folder.clicked.connect(self._open_folder)
         footer.addWidget(folder)
         root.addLayout(footer)
+
+    def _fill(self, stories: list[StoryInfo], select: str = "") -> None:
+        self._stories = {str(story.path): story for story in stories}
+        self.list.clear()
+        for story in stories:
+            item = QListWidgetItem()
+            item.setData(Qt.UserRole, str(story.path))
+            item.setSizeHint(QSize(0, 64))
+            self.list.addItem(item)
+            self.list.setItemWidget(item, self._row(story))
+            if str(story.path) == select:
+                self.list.setCurrentItem(item)
+
+    def _selected_story(self) -> StoryInfo | None:
+        item = self.list.currentItem()
+        return self._stories.get(item.data(Qt.UserRole)) if item else None
+
+    def _refresh_buttons(self) -> None:
+        enabled = self._selected_story() is not None
+        self.rename_button.setEnabled(enabled)
+        self.version_button.setEnabled(enabled)
+
+    def _edit_selected(self) -> None:
+        """Rename / version for the selected story, then show the list again."""
+        story = self._selected_story()
+        if story is None:
+            return
+        dialog = EditStoryDialog(story, self)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        name, version = dialog.values()
+        try:
+            new_path = rename_story(story, name, version)
+        except (ProjectError, OSError) as exc:
+            QMessageBox.warning(self, "Can't change this story", str(exc))
+            return
+        self._fill(list_stories(), select=str(new_path))
 
     def _row(self, story: StoryInfo) -> QWidget:
         row = QWidget()

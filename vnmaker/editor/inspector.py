@@ -30,8 +30,8 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine import coerce
-from ..model import COMPARATORS, POSITIONS, ProjectError
-from .blocks import CMP_LABELS, SET_VERBS, TYPE_LABELS, position_label
+from ..model import COMPARATORS, POSITIONS, SET_OPS, ProjectError
+from .blocks import CMP_LABELS, SET_VERBS, TYPE_LABELS, describe, position_label
 from .document import AUDIO_EXTS, IMAGE_EXTS, Document
 from .icons import badge
 from .widgets import fit_combo
@@ -268,10 +268,57 @@ class BlockInspector(QScrollArea):
             options[k].pop("cond", None)
         self._set_structural(options=options)
 
+    def _edit_effect(self, k: int, **fields) -> None:
+        options = self._options()
+        options[k].setdefault("effect", {"var": "", "op": "=", "value": 0}).update(fields)
+        self._set(options=options)
+
+    def _toggle_effect(self, k: int, on: bool) -> None:
+        options = self._options()
+        if on:
+            names = list(self.doc.project.variables)
+            options[k]["effect"] = {"var": names[0] if names else "", "op": "+", "value": 1}
+        else:
+            options[k].pop("effect", None)
+        self._set_structural(options=options)
+
+    @staticmethod
+    def _target_value(opt: dict) -> str:
+        """Encode where an option leads as one dropdown value."""
+        step = opt.get("step")
+        if step == "next":
+            return "next"
+        if isinstance(step, int) and not isinstance(step, bool):
+            return f"step:{step}"
+        return f"scene:{opt.get('goto', '')}"
+
+    def _target_items(self) -> list[tuple[str, object]]:
+        """Where an option can lead: the next step, any step of this scene, or a scene's start."""
+        items: list[tuple[str, object]] = [("Next step in this scene", "next")]
+        scene = self.doc.project.scenes.get(self.scene_id)
+        if scene is not None:
+            for k, block in enumerate(scene.blocks):
+                items.append((f"Step {k + 1}: {describe(self.doc.project, block)}", f"step:{k}"))
+        for sid, s in self.doc.project.scenes.items():
+            label = "Start of this scene" if sid == self.scene_id else f"Start of “{s.name}”"
+            items.append((label, f"scene:{sid}"))
+        return items
+
+    def _set_target(self, k: int, value: str) -> None:
+        options = self._options()
+        opt = options[k]
+        opt.pop("step", None)
+        if value == "next":
+            opt["goto"], opt["step"] = self.scene_id, "next"
+        elif value.startswith("step:"):
+            opt["goto"], opt["step"] = self.scene_id, int(value[5:])
+        else:
+            opt["goto"] = value[len("scene:"):]
+        self._set_structural(options=options)
+
     def _add_option(self) -> None:
         options = self._options()
-        target = next((s for s in self.doc.project.scenes if s != self.scene_id), self.scene_id)
-        options.append({"text": f"Option {len(options) + 1}", "goto": target})
+        options.append({"text": f"Option {len(options) + 1}", "goto": self.scene_id, "step": "next"})
         self._set_structural(options=options)
 
     def _remove_option(self, k: int) -> None:
@@ -287,7 +334,8 @@ class BlockInspector(QScrollArea):
             frame.setFrameShape(QFrame.StyledPanel)
             inner = QFormLayout(frame)
             inner.addRow(f"Option {k + 1}", self._text_field(opt.get("text", ""), lambda t, k=k: self._edit_option(k, text=t)))
-            inner.addRow("Leads to", self._combo(self._scene_items(), opt.get("goto", ""), lambda v, k=k: self._edit_option(k, goto=v)))
+            inner.addRow("Leads to", self._combo(self._target_items(), self._target_value(opt),
+                                                 lambda v, k=k: self._set_target(k, v)))
             cond = opt.get("cond")
             check = QCheckBox("Only show this option if…")
             check.setChecked(bool(cond))
@@ -298,6 +346,16 @@ class BlockInspector(QScrollArea):
                 inner.addRow("", self._combo([(CMP_LABELS[c], c) for c in COMPARATORS], cond.get("cmp", ">="),
                                              lambda v, k=k: self._edit_cond(k, cmp=v)))
                 inner.addRow("Value", self._text_field(cond.get("value", 1), lambda t, k=k: self._edit_cond(k, value=coerce(t))))
+            effect = opt.get("effect")
+            change = QCheckBox("Change a variable when this option is picked")
+            change.setChecked(bool(effect))
+            change.toggled.connect(lambda on, k=k: self._toggle_effect(k, on))
+            inner.addRow("", change)
+            if effect:
+                inner.addRow("Variable", self._var_combo(effect.get("var", ""), lambda v, k=k: self._edit_effect(k, var=v)))
+                inner.addRow("Change", self._combo([(SET_VERBS[o], o) for o in SET_OPS], effect.get("op", "="),
+                                                   lambda v, k=k: self._edit_effect(k, op=v)))
+                inner.addRow("Amount", self._text_field(effect.get("value", 0), lambda t, k=k: self._edit_effect(k, value=coerce(t))))
             remove = QPushButton("Remove this option")
             remove.setEnabled(len(options) > 1)
             remove.clicked.connect(lambda _c=False, k=k: self._remove_option(k))

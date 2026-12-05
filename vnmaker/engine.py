@@ -36,6 +36,12 @@ class SayEvent:
 class ChoiceOption:
     text: str
     goto: str
+    # None: start the target scene. An int: continue at that block of the
+    # target scene without restarting it (lets one scene hold many choices).
+    step: int | None = None
+    # Optional variable change applied when this option is picked:
+    # {"var": name, "op": "=" | "+" | "-", "value": ...}
+    effect: dict | None = None
 
 
 @dataclass
@@ -66,7 +72,10 @@ def event_to_dict(ev: Event) -> dict[str, Any]:
         return {
             "kind": "choice",
             "prompt": ev.prompt,
-            "options": [{"text": o.text, "goto": o.goto} for o in ev.options],
+            "options": [
+                {"text": o.text, "goto": o.goto, "step": o.step, "effect": o.effect}
+                for o in ev.options
+            ],
         }
     return {"kind": "end"}
 
@@ -77,7 +86,10 @@ def event_from_dict(raw: dict[str, Any]) -> Event:
         return SayEvent(raw["speaker_id"], raw["speaker"], raw["color"], raw["text"])
     if kind == "choice":
         return ChoiceEvent(
-            [ChoiceOption(o["text"], o["goto"]) for o in raw["options"]],
+            [
+                ChoiceOption(o["text"], o["goto"], o.get("step"), o.get("effect"))
+                for o in raw["options"]
+            ],
             raw.get("prompt", ""),
         )
     return EndEvent()
@@ -204,8 +216,21 @@ class StoryEngine:
             option = self.current.options[option_index]
         except IndexError:
             raise StoryError(f"No such option: {option_index}") from None
-        self._goto(option.goto)
+        if option.effect:
+            self._apply_effect(option.effect)
+        if option.step is None:
+            self._goto(option.goto)
+        else:
+            if option.goto not in self.project.scenes:
+                raise StoryError(f"Unknown scene {option.goto!r}")
+            self.state.scene = option.goto
+            self.state.index = option.step
         return self._run()
+
+    def _apply_effect(self, effect: dict) -> None:
+        name = effect.get("var", "")
+        if name:
+            self._apply(name, effect.get("op", "="), coerce(effect.get("value", 0)))
 
     # -- running ---------------------------------------------------------------
     def _goto(self, scene_id: str) -> None:
@@ -269,7 +294,21 @@ class StoryEngine:
                     cond.get("value", 0),
                 ):
                     continue
-                options.append(ChoiceOption(self._text(opt.get("text", "")), opt["goto"]))
+                goto = str(opt.get("goto") or st.scene)
+                raw_step = opt.get("step")
+                if raw_step == "next":
+                    # The block right after this choice. Only meaningful in the same scene.
+                    step = st.index if goto == st.scene else None
+                elif isinstance(raw_step, int) and not isinstance(raw_step, bool):
+                    step = raw_step
+                else:
+                    step = None
+                effect = opt.get("effect") or None
+                if effect is not None:
+                    effect = dict(effect)
+                options.append(
+                    ChoiceOption(self._text(opt.get("text", "")), goto, step, effect)
+                )
             if not options:
                 raise StoryError(
                     f"Every option of a choice in scene {st.scene!r} is hidden by its condition"
@@ -302,10 +341,10 @@ class StoryEngine:
         return None
 
     def _set(self, block) -> None:
+        self._apply(block.get("var", ""), block.get("op", "="), coerce(block.get("value", 0)))
+
+    def _apply(self, name: str, op: str, value: Any) -> None:
         variables = self.state.variables
-        name = block.get("var", "")
-        op = block.get("op", "=")
-        value = coerce(block.get("value", 0))
         if op == "=":
             variables[name] = value
             return

@@ -330,9 +330,22 @@ def validate(project: Project, check_assets: bool = True) -> list[Problem]:
                     if not opt.get("text"):
                         warn(sid, i, "A choice option has no text")
                     check_goto(sid, i, opt.get("goto", ""))
+                    step = opt.get("step")
+                    if step not in (None, "next"):
+                        if not isinstance(step, int) or isinstance(step, bool) or step < 0:
+                            err(sid, i, f"Choice option has a bad step {step!r}")
+                        else:
+                            target = project.scenes.get(opt.get("goto") or sid)
+                            if target is not None and step > len(target.blocks):
+                                err(sid, i, f"Choice option points past the end of {target.name!r}")
                     cond = opt.get("cond")
                     if cond:
                         check_var(sid, i, cond.get("var", ""))
+                    effect = opt.get("effect")
+                    if effect:
+                        if effect.get("op", "=") not in SET_OPS:
+                            err(sid, i, f"Unknown operation {effect.get('op')!r} in a choice option")
+                        check_var(sid, i, effect.get("var", ""))
             elif t == "set":
                 if block.get("op") not in SET_OPS:
                     err(sid, i, f"Unknown operation {block.get('op')!r}")
@@ -397,7 +410,7 @@ def scene_links(project: Project) -> list[Link]:
         for block in scene.blocks:
             if block.type == "choice":
                 for option in block.get("options", []) or []:
-                    if isinstance(option, dict) and option.get("goto"):
+                    if isinstance(option, dict) and option.get("goto") and option["goto"] != sid:
                         add(sid, option["goto"], "choice", str(option.get("text") or "Choice"))
             elif block.type == "if" and block.get("goto"):
                 label = f"if {block.get('var', '')} {block.get('cmp', '==')} {block.get('value', 0)}"

@@ -62,7 +62,7 @@ This walk-through builds a tiny story with one character and one choice. Follow 
 5. In the step list, click Background in the quick-add row. Pick the room picture in the Picture box of the step on the right.
 6. Click Character in the quick-add row. Choose the character and an expression, and choose where they stand (left, centre or right).
 7. Click Dialogue. Choose who speaks and type a line of text.
-8. Click Choice. Type a question, then edit the two options: give each a text and say which scene it leads to. Add a scene with the Add button in the Scenes panel first if you need a second one.
+8. Click Choice. Type a question, then edit the two options: give each a text and say where it leads. Leads to can be the next step, another step of this scene, or the start of any scene. Several options can lead to different steps of the same scene, the way most visual novels branch.
 9. Press F5 to play the story. Click to move on. Press F7 at any time to check the story for mistakes.
 10. Press Ctrl+S to save. Everything you do can be undone with Ctrl+Z.
 
@@ -109,7 +109,8 @@ The bottom edge shows which scene and step are selected, and whether everything 
 - **Add step**: Submenu with every step type. Each one is added after the selected step.
 - **Add dialogue**: Adds a dialogue line after the selected step. Shortcut Ctrl+Return.
 - **Story title…**: Changes the title shown on the title screen and in the window title.
-- **Story version…**: Changes the story's version, such as 1.0. It shows in the window title and in your stories list. Undo works on it.
+- **Story version…**: Changes the story's version, such as 1.0. It shows in the window title and in your stories list. Undo works on it. The first screen can change it too, see Rename story.
+- **Rename story… and Change version… (first screen)**: Select a story on the first screen, then click one of these buttons. Renaming also renames the story's folder in the Story folder and keeps the story working. A story kept outside the Story folder only changes its name and version.
 - **Check story for problems**: Looks through the whole story and lists every mistake. Shortcut F7.
 - **Play from the start**: Plays the story from its first scene, including unsaved edits. Shortcut F5.
 - **Play from this scene**: Plays starting at the scene you have selected. Shortcut F6.
@@ -157,7 +158,7 @@ A scene is a chapter. The story starts in the scene marked as the start, and it 
 - **Delete**: Removes the scene. The editor refuses if other steps still lead to it.
 - **Up / Down**: Changes the order of scenes. The order is only for your own tidiness, and for the Tidy layout of the story map.
 - **Start here**: Marks the selected scene as the one the story begins in.
-- **Double-click a name**: Renames the scene. Names are shown in the story map and in problem messages.
+- **Double-click a name**: Renames the scene. Press Enter to save the new name, or Escape to keep the old one. Names are shown in the story map and in problem messages.
 
 <a id="variables"></a>
 ## The Variables panel
@@ -248,7 +249,8 @@ Each step type does one thing. The inspector shows the fields for the selected s
 ### Choice
 
 - **Question**: Shown above the options. Can be left empty.
-- **Options**: Each option has text, a Leads to scene, and optionally a condition. An option with a condition is only offered when the condition is true. Add and remove options with the buttons under the list.
+- **Options**: Each option has text and a Leads to target, and optionally a condition and a variable change. Leads to can be the next step in this scene, any step of this scene (so several choices can share one scene and carry on from different steps), or the start of another scene. Add and remove options with the buttons under the list.
+- **Change a variable**: Optional. When the option is picked, the variable changes: set to, increase by or decrease by the amount you type. Nothing changes until the reader picks that option.
 - **Condition**: A variable, a comparison (is, is not, is less than, is at most, is more than, is at least) and a value. The option is hidden when the condition is false.
 
 ### Change variable (set)
