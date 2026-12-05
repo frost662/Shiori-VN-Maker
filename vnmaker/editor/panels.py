@@ -11,10 +11,9 @@ import html
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QMimeData, QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QMimeData, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
-    QAbstractItemDelegate,
     QAbstractItemView,
     QColorDialog,
     QComboBox,
@@ -31,7 +30,6 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
-    QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -204,26 +202,6 @@ def panel_header(title: str, hint: str = "") -> QWidget:
     return box
 
 
-class RenameDelegate(QStyledItemDelegate):
-    """In-place rename editor: Enter (also the keypad's) saves, Escape drops the change."""
-
-    def createEditor(self, parent, option, index):
-        editor = super().createEditor(parent, option, index)
-        editor.installEventFilter(self)
-        return editor
-
-    def eventFilter(self, editor: QObject, event: QEvent) -> bool:
-        if event.type() == QEvent.KeyPress and isinstance(editor, QWidget):
-            if event.key() in (Qt.Key_Return, Qt.Key_Enter):
-                self.commitData.emit(editor)
-                self.closeEditor.emit(editor, QAbstractItemDelegate.SubmitModelCache)
-                return True
-            if event.key() == Qt.Key_Escape:
-                self.closeEditor.emit(editor, QAbstractItemDelegate.RevertModelCache)
-                return True
-        return super().eventFilter(editor, event)
-
-
 def _fit_names(view: QListWidget) -> None:
     """Long names wrap onto more lines instead of running past the panel edge."""
     view.setWordWrap(True)
@@ -246,9 +224,9 @@ class ScenesPanel(QWidget):
         layout.addWidget(panel_header("Scenes", "The chapters of your story. Double-click a name to rename it."))
         self.list = QListWidget()
         _fit_names(self.list)
-        self.list.setItemDelegate(RenameDelegate(self.list))
+        self.list.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.list.itemSelectionChanged.connect(self._on_select)
-        self.list.itemChanged.connect(self._on_renamed)
+        self.list.itemDoubleClicked.connect(lambda item: self.request_rename(item))
         layout.addWidget(self.list, 1)
         layout.addLayout(_buttons(("Add", self.request_add), ("Delete", self.request_delete)))
         layout.addLayout(_buttons(("Up", lambda: self._move(-1)), ("Down", lambda: self._move(1)),
@@ -301,13 +279,17 @@ class ScenesPanel(QWidget):
             self._selected = sid
             self.scene_selected.emit(sid)
 
-    def _on_renamed(self, item: QListWidgetItem) -> None:
-        sid = item.data(Qt.UserRole)
-        name = item.text().strip()
-        if not name:
-            self.refresh()  # empty names are not allowed: put the old one back
+    def request_rename(self, item: QListWidgetItem | None = None) -> None:
+        """Double-click (or select and ask) to rename a scene in a dialog where Enter confirms."""
+        item = item or self.list.currentItem()
+        if item is None:
             return
-        self.doc.rename_scene(sid, name)
+        sid = item.data(Qt.UserRole)
+        current = self.doc.project.scenes[sid].name
+        name, ok = QInputDialog.getText(self, "Rename scene", "Scene name:", text=current)
+        name = name.strip()
+        if ok and name and name != current:
+            self.doc.rename_scene(sid, name)
 
     def request_add(self) -> None:
         name, ok = QInputDialog.getText(self, "New scene", "Scene name:", text=f"Scene {len(self._ids) + 1}")
@@ -352,9 +334,9 @@ class CharactersPanel(QWidget):
         self.chars = QListWidget()
         _fit_names(self.chars)
         self.chars.setMaximumHeight(130)
-        self.chars.setItemDelegate(RenameDelegate(self.chars))
+        self.chars.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.chars.itemSelectionChanged.connect(self._refresh_sprites)
-        self.chars.itemChanged.connect(self._on_char_renamed)
+        self.chars.itemDoubleClicked.connect(lambda item: self.request_rename(item))
         layout.addWidget(self.chars)
         layout.addLayout(_buttons(("Add", self.request_add), ("Delete", self.request_delete),
                                   ("Colour…", self.request_color)))
@@ -427,12 +409,17 @@ class CharactersPanel(QWidget):
         self.sprites.blockSignals(False)
 
     # -- characters
-    def _on_char_renamed(self, item: QListWidgetItem) -> None:
-        name = item.text().strip()
-        if name:
-            self.doc.rename_character(item.data(Qt.UserRole), name)
-        else:
-            self.refresh()
+    def request_rename(self, item: QListWidgetItem | None = None) -> None:
+        """Double-click (or select and ask) to rename a character in a dialog where Enter confirms."""
+        item = item or self.chars.currentItem()
+        if item is None:
+            return
+        cid = item.data(Qt.UserRole)
+        current = self.doc.project.characters[cid].name
+        name, ok = QInputDialog.getText(self, "Rename character", "Character name:", text=current)
+        name = name.strip()
+        if ok and name and name != current:
+            self.doc.rename_character(cid, name)
 
     def request_add(self) -> None:
         n = len(self.doc.project.characters)
@@ -742,7 +729,8 @@ class VariablesPanel(QWidget):
         self.table.setColumnWidth(1, 86)
         self.table.setColumnWidth(2, 76)
         self.table.setMinimumHeight(140)
-        self.table.setItemDelegate(RenameDelegate(self.table))
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.itemDoubleClicked.connect(self._double_clicked)
         self.table.itemChanged.connect(self._on_changed)
         self.table.currentCellChanged.connect(lambda *_a: self._show_details())
         layout.addWidget(self.table, 1)
@@ -827,9 +815,38 @@ class VariablesPanel(QWidget):
         self.goto.setEnabled(bool(uses))
 
     # ------------------------------------------------------------ editing
+    def _double_clicked(self, item: QTableWidgetItem) -> None:
+        if item.column() == 0:
+            self.request_rename(item.row())
+        elif item.column() == 2:
+            self.table.editItem(item)
+
+    def request_rename(self, row: int) -> None:
+        """Rename a variable in a dialog where Enter confirms, and update every step that uses it."""
+        if row >= len(self._rows):
+            return
+        old = self._rows[row]
+        text, ok = QInputDialog.getText(self, "Rename variable", "New name:", text=old)
+        if ok:
+            self._rename_to(old, text)
+
+    def _rename_to(self, old: str, typed: str) -> None:
+        variables = self.doc.project.variables
+        new_name = typed.strip()
+        if new_name == old:
+            return
+        if not VARIABLE_NAME.match(new_name):
+            _warn(self, "Invalid name", "Use letters, numbers and underscores, starting with a letter (for example: trust_mira).")
+        elif new_name in variables:
+            _warn(self, "Name taken", f"There is already a variable called {new_name}.")
+        else:
+            self.doc.rename_variable(old, new_name)
+            return
+        self.refresh()
+
     def _on_changed(self, item: QTableWidgetItem) -> None:
         row = item.row()
-        if row >= len(self._rows):
+        if row >= len(self._rows) or item.column() != 2:
             return
         old = self._rows[row]
         variables = self.doc.project.variables
@@ -844,19 +861,6 @@ class VariablesPanel(QWidget):
                 return
             self.refresh()
             return
-        if item.column() != 0:
-            return
-        new_name = item.text().strip()
-        if new_name == old:
-            return
-        if not VARIABLE_NAME.match(new_name):
-            _warn(self, "Invalid name", "Use letters, numbers and underscores, starting with a letter (for example: trust_mira).")
-        elif new_name in variables:
-            _warn(self, "Name taken", f"There is already a variable called {new_name}.")
-        else:
-            self.doc.rename_variable(old, new_name)
-            return
-        self.refresh()
 
     def _type_picked(self, name: str, kind: str) -> None:
         # later, not inside this signal: the table is rebuilt when the change lands

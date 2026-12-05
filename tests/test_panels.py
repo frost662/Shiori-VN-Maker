@@ -49,7 +49,14 @@ def test_sprite_tag_strips_character_prefix():
     assert sprite_tag_for("assets/happy.png", "mira", "Mira") == "happy"
 
 
-def test_scenes_panel_lists_selects_and_renames(doc):
+def _answer_rename(monkeypatch, text):
+    """The rename dialog answers with `text` and OK."""
+    from vnmaker.editor import panels
+
+    monkeypatch.setattr(panels.QInputDialog, "getText", staticmethod(lambda *a, **k: (text, True)))
+
+
+def test_scenes_panel_lists_selects_and_renames(doc, monkeypatch):
     panel = ScenesPanel(doc)
     seen = []
     panel.scene_selected.connect(seen.append)
@@ -58,10 +65,12 @@ def test_scenes_panel_lists_selects_and_renames(doc):
     panel.select("cafe")
     assert seen[-1] == "cafe"
     item = panel.list.item(list(doc.project.scenes).index("cafe"))
-    item.setText("The Cafe")  # what typing a new name does
+    _answer_rename(monkeypatch, "The Cafe")  # the rename dialog's OK
+    panel.request_rename(item)
     assert doc.project.scenes["cafe"].name == "The Cafe"
     assert panel.current_scene() == "cafe"  # still selected after the rename
-    item.setText("   ")
+    _answer_rename(monkeypatch, "   ")
+    panel.request_rename(item)
     assert doc.project.scenes["cafe"].name == "The Cafe"  # empty names are refused
 
 
@@ -129,9 +138,10 @@ def test_renaming_a_sprite_updates_show_blocks(doc):
         doc.rename_sprite("mira", "grin", "neutral")  # name already taken
 
 
-def test_character_rename_updates_dialogue_label(doc):
+def test_character_rename_updates_dialogue_label(doc, monkeypatch):
     panel = CharactersPanel(doc)
-    panel.chars.item(0).setText("Miranda")
+    _answer_rename(monkeypatch, "Miranda")
+    panel.request_rename(panel.chars.item(0))
     assert doc.project.characters["mira"].name == "Miranda"
 
 
@@ -185,7 +195,8 @@ def test_variables_panel_edit_and_rename(doc, monkeypatch):
     assert panel.table.rowCount() == 1
     panel.table.item(0, 2).setText("7")
     assert doc.project.variables["trust"] == 7
-    panel.table.item(0, 0).setText("bond")
+    _answer_rename(monkeypatch, "bond")
+    panel.request_rename(0)
     assert "bond" in doc.project.variables
     set_block = next(b for b in doc.project.scenes["umbrella"].blocks if b.type == "set")
     assert set_block.get("var") == "bond"

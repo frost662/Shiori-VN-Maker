@@ -425,6 +425,8 @@ class Document(QObject):
                             o["text"] = str(o.get("text", "")).replace("{%s}" % old, "{%s}" % new)
                             if o.get("cond", {}).get("var") == old:
                                 o["cond"]["var"] = new
+                            if o.get("effect", {}).get("var") == old:
+                                o["effect"]["var"] = new
 
     # ----------------------------------------------------------------- blocks
     def _defaults_for(self, scene_id: str, type_: str) -> dict[str, Any]:

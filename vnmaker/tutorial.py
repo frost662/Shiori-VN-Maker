@@ -212,7 +212,7 @@ SECTIONS: list[dict[str, Any]] = [
                 ("Up / Down", "Changes the order of scenes. The order is only for your own tidiness, and for the "
                               "Tidy layout of the story map."),
                 ("Start here", "Marks the selected scene as the one the story begins in."),
-                ("Double-click a name", "Renames the scene. Press Enter to save the new name, or Escape to keep the old one. "
+                ("Double-click a name", "Opens a box to type the new name. Press Enter or OK to save it, or Cancel to keep the old one. "
                                         "Names are shown in the story map and in problem messages."),
             ]),
         ],

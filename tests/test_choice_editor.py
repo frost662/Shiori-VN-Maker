@@ -4,9 +4,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox  # noqa: E402
-from PySide6.QtTest import QTest  # noqa: E402
 
 from vnmaker.editor.document import Document  # noqa: E402
 from vnmaker.editor.inspector import BlockInspector  # noqa: E402
@@ -85,74 +83,66 @@ def test_change_operation_is_saved(qapp, tmp_path):
     assert doc.project.scenes["hall"].blocks[1].data["options"][0]["effect"]["op"] == "-"
 
 
-def test_enter_commits_scene_rename(qapp, tmp_path):
+def answer_rename(monkeypatch, text, ok=True):
+    """Stand in for the rename dialog: the person types `text` and presses OK (or Cancel)."""
+    from vnmaker.editor import panels
+
+    monkeypatch.setattr(panels.QInputDialog, "getText", staticmethod(lambda *a, **k: (text, ok)))
+
+
+def test_scene_rename_dialog_renames_the_scene(qapp, tmp_path, monkeypatch):
     doc = make_doc(tmp_path)
     panel = ScenesPanel(doc)
-    panel.resize(300, 400)
-    panel.show()
-    qapp.processEvents()
-    panel.list.setFocus()
-    panel.list.edit(panel.list.model().index(0, 0))
-    qapp.processEvents()
-    editor = qapp.focusWidget()
-    editor.selectAll()
-    QTest.keyClicks(editor, "Lobby")
-    QTest.keyClick(editor, Qt.Key_Return)
-    qapp.processEvents()
+    answer_rename(monkeypatch, "  Lobby  ")
+    panel.list.setCurrentRow(0)
+    panel.request_rename()
     assert doc.project.scenes["hall"].name == "Lobby"
     panel.close()
 
 
-def test_keypad_enter_commits_character_rename(qapp, tmp_path):
+def test_cancelled_or_empty_rename_changes_nothing(qapp, tmp_path, monkeypatch):
+    doc = make_doc(tmp_path)
+    panel = ScenesPanel(doc)
+    panel.list.setCurrentRow(0)
+    answer_rename(monkeypatch, "Changed", ok=False)
+    panel.request_rename()
+    answer_rename(monkeypatch, "   ")
+    panel.request_rename()
+    assert doc.project.scenes["hall"].name == "hall"
+    panel.close()
+
+
+def test_character_rename_dialog(qapp, tmp_path, monkeypatch):
     doc = make_doc(tmp_path)
     doc.add_character("Mira", "#00ff00")
     panel = CharactersPanel(doc)
-    panel.resize(300, 400)
-    panel.show()
-    qapp.processEvents()
-    panel.chars.setFocus()
-    panel.chars.edit(panel.chars.model().index(0, 0))
-    qapp.processEvents()
-    editor = qapp.focusWidget()
-    editor.selectAll()
-    QTest.keyClicks(editor, "Mira Vale")
-    QTest.keyClick(editor, Qt.Key_Enter)
-    qapp.processEvents()
+    panel.chars.setCurrentRow(0)
+    answer_rename(monkeypatch, "Mira Vale")
+    panel.request_rename()
     assert any(c.name == "Mira Vale" for c in doc.project.characters.values())
     panel.close()
 
 
-def test_enter_commits_variable_rename(qapp, tmp_path):
+def test_variable_rename_dialog_updates_steps(qapp, tmp_path, monkeypatch):
     doc = make_doc(tmp_path)
     panel = VariablesPanel(doc)
-    panel.resize(400, 400)
-    panel.show()
-    qapp.processEvents()
-    panel.table.setFocus()
-    panel.table.edit(panel.table.model().index(0, 0))
-    qapp.processEvents()
-    editor = qapp.focusWidget()
-    editor.selectAll()
-    QTest.keyClicks(editor, "trust_mira")
-    QTest.keyClick(editor, Qt.Key_Return)
-    qapp.processEvents()
+    answer_rename(monkeypatch, "trust_mira")
+    panel.request_rename(0)
     assert "trust_mira" in doc.project.variables
+    assert doc.project.scenes["hall"].blocks[1].data["options"][0]["effect"]["var"] == "trust_mira"
     panel.close()
 
 
-def test_escape_cancels_rename(qapp, tmp_path):
+def test_variable_rename_rejects_a_taken_name(qapp, tmp_path, monkeypatch):
     doc = make_doc(tmp_path)
-    panel = ScenesPanel(doc)
-    panel.resize(300, 400)
-    panel.show()
-    qapp.processEvents()
-    panel.list.setFocus()
-    panel.list.edit(panel.list.model().index(0, 0))
-    qapp.processEvents()
-    editor = qapp.focusWidget()
-    editor.selectAll()
-    QTest.keyClicks(editor, "Nope")
-    QTest.keyClick(editor, Qt.Key_Escape)
-    qapp.processEvents()
-    assert doc.project.scenes["hall"].name == "hall"
+    doc.project.variables["other"] = 0
+    panel = VariablesPanel(doc)
+    from vnmaker.editor import panels
+
+    warned = []
+    monkeypatch.setattr(panels, "_warn", lambda parent, title, text: warned.append(title))
+    answer_rename(monkeypatch, "other")
+    panel.request_rename(0)
+    assert warned == ["Name taken"]
+    assert "trust" in doc.project.variables
     panel.close()
