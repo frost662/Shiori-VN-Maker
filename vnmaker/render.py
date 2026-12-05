@@ -1,0 +1,253 @@
+"""Drawing code shared by the player and the editor's stage preview.
+
+All coordinates are logical (the project's resolution, 1280x720 by default);
+the caller is responsible for scaling the painter to fit its widget.
+"""
+from __future__ import annotations
+
+import time
+
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+)
+
+from .engine import ChoiceEvent, SayEvent
+from .model import POSITIONS, Project
+
+
+def stage_x(pos) -> float:
+    """Fraction of the screen width for a named or numeric position."""
+    if isinstance(pos, (int, float)):
+        return float(pos)
+    return POSITIONS.get(pos, 0.5)
+
+
+class Renderer:
+    def __init__(self, project: Project):
+        self.project = project
+        self.W, self.H = project.width, project.height
+        self._pix_cache: dict[str, QPixmap | None] = {}
+        self._bg_cache: dict[str, QPixmap] = {}
+        self._sprite_cache: dict[str, QPixmap] = {}
+        self._wrap_cache: dict[tuple[str, int], list[str]] = {}
+
+        self.text_font = QFont()
+        self.text_font.setPixelSize(30)
+        self.name_font = QFont()
+        self.name_font.setPixelSize(28)
+        self.name_font.setBold(True)
+        self.title_font = QFont()
+        self.title_font.setPixelSize(76)
+        self.title_font.setBold(True)
+        self.small_font = QFont()
+        self.small_font.setPixelSize(22)
+
+    # ----------------------------------------------------------------- assets
+    def clear_cache(self) -> None:
+        self._pix_cache.clear()
+        self._bg_cache.clear()
+        self._sprite_cache.clear()
+
+    def pix(self, rel: str) -> QPixmap | None:
+        if rel not in self._pix_cache:
+            path = self.project.asset_path(rel)
+            pix = QPixmap(str(path)) if path.is_file() else QPixmap()
+            self._pix_cache[rel] = None if pix.isNull() else pix
+        return self._pix_cache[rel]
+
+    def background_pix(self, rel: str) -> QPixmap | None:
+        pix = self.pix(rel)
+        if pix is None:
+            return None
+        if rel not in self._bg_cache:
+            scaled = pix.scaled(self.W, self.H, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            x = (scaled.width() - self.W) // 2
+            y = (scaled.height() - self.H) // 2
+            self._bg_cache[rel] = scaled.copy(x, y, self.W, self.H)
+        return self._bg_cache[rel]
+
+    def sprite_pix(self, rel: str) -> QPixmap | None:
+        pix = self.pix(rel)
+        if pix is None:
+            return None
+        if rel not in self._sprite_cache:
+            ratio = min(self.H * 0.92 / pix.height(), self.W * 0.42 / pix.width())
+            self._sprite_cache[rel] = pix.scaled(
+                max(1, int(pix.width() * ratio)),
+                max(1, int(pix.height() * ratio)),
+                Qt.IgnoreAspectRatio,
+                Qt.SmoothTransformation,
+            )
+        return self._sprite_cache[rel]
+
+    def wrap(self, text: str, width: int) -> list[str]:
+        key = (text, width)
+        if key in self._wrap_cache:
+            return self._wrap_cache[key]
+        fm = QFontMetrics(self.text_font)
+        lines: list[str] = []
+        for paragraph in text.split("\n"):
+            current = ""
+            for word in paragraph.split(" "):
+                trial = word if not current else f"{current} {word}"
+                if fm.horizontalAdvance(trial) <= width:
+                    current = trial
+                    continue
+                if current:
+                    lines.append(current)
+                current = ""
+                if fm.horizontalAdvance(word) <= width:
+                    current = word
+                    continue
+                for ch in word:  # a single very long word, or text without spaces
+                    if fm.horizontalAdvance(current + ch) > width and current:
+                        lines.append(current)
+                        current = ch
+                    else:
+                        current += ch
+            lines.append(current)
+        if len(self._wrap_cache) > 200:
+            self._wrap_cache.clear()
+        self._wrap_cache[key] = lines
+        return lines
+
+    # ------------------------------------------------------------- background
+    def paint_background(self, p: QPainter, rel: str, opacity: float = 1.0) -> None:
+        p.save()
+        p.setOpacity(opacity)
+        pix = self.background_pix(rel) if rel else None
+        if pix is not None:
+            p.drawPixmap(0, 0, pix)
+        else:
+            grad = QLinearGradient(0, 0, 0, self.H)
+            grad.setColorAt(0, QColor(38, 34, 70))
+            grad.setColorAt(1, QColor(14, 12, 28))
+            p.fillRect(0, 0, self.W, self.H, grad)
+            if rel:  # file is named but missing: say so instead of silently hiding it
+                p.setPen(QColor(255, 255, 255, 90))
+                p.setFont(self.small_font)
+                p.drawText(QRectF(0, 20, self.W, 40), Qt.AlignCenter, f"missing background: {rel}")
+        p.restore()
+
+    # ---------------------------------------------------------------- sprites
+    def sprite_rect(self, cid: str, entry) -> QRectF:
+        """Where a stage entry is drawn, in logical coordinates (for hit-testing)."""
+        char = self.project.characters.get(cid)
+        cx = stage_x(entry.pos) * self.W
+        rel = char.sprites.get(entry.sprite, "") if char else ""
+        pix = self.sprite_pix(rel) if rel else None
+        if pix is not None:
+            return QRectF(cx - pix.width() / 2, self.H - pix.height(), pix.width(), pix.height())
+        return QRectF(cx - self.W * 0.09, self.H * 0.18, self.W * 0.18, self.H * 0.82)
+
+    def paint_sprite(self, p: QPainter, cid: str, entry, alpha: float = 1.0) -> None:
+        char = self.project.characters.get(cid)
+        rect = self.sprite_rect(cid, entry)
+        rel = char.sprites.get(entry.sprite, "") if char else ""
+        pix = self.sprite_pix(rel) if rel else None
+        p.save()
+        p.setOpacity(alpha)
+        if pix is not None:
+            p.drawPixmap(int(rect.x()), int(rect.y()), pix)
+        else:  # placeholder so a missing image is obvious but never fatal
+            color = QColor(char.color if char else "#888888")
+            path = QPainterPath()
+            path.addRoundedRect(rect, 40, 40)
+            fill = QColor(color)
+            fill.setAlpha(150)
+            p.fillPath(path, fill)
+            p.setPen(QColor(255, 255, 255, 220))
+            p.setFont(self.small_font)
+            p.drawText(
+                rect.adjusted(6, 6, -6, -6),
+                Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
+                f"{char.name if char else cid}\n[{entry.sprite}]",
+            )
+        p.restore()
+
+    # ---------------------------------------------------------------- textbox
+    def paint_textbox(self, p: QPainter, ev: SayEvent, shown: float, blink: bool = True) -> None:
+        box = QRectF(48, self.H - 236, self.W - 96, 200)
+        path = QPainterPath()
+        path.addRoundedRect(box, 22, 22)
+        p.fillPath(path, QColor(12, 12, 28, 205))
+        p.setPen(QPen(QColor(255, 255, 255, 120), 2))
+        p.drawPath(path)
+
+        if ev.speaker:
+            p.setFont(self.name_font)
+            width = QFontMetrics(self.name_font).horizontalAdvance(ev.speaker) + 52
+            tag = QRectF(box.left() + 28, box.top() - 26, width, 52)
+            tag_path = QPainterPath()
+            tag_path.addRoundedRect(tag, 14, 14)
+            color = QColor(ev.color)
+            p.fillPath(tag_path, color.darker(220))
+            p.setPen(QPen(color, 3))
+            p.drawPath(tag_path)
+            p.setPen(QColor(255, 255, 255))
+            p.drawText(tag, Qt.AlignCenter, ev.speaker)
+
+        p.setFont(self.text_font)
+        p.setPen(QColor(255, 255, 255))
+        inner = box.adjusted(40, 36, -40, -16)
+        line_h = QFontMetrics(self.text_font).lineSpacing() + 4
+        remaining = int(shown)
+        y = inner.top()
+        for line in self.wrap(ev.text, int(inner.width())):
+            if remaining <= 0:
+                break
+            p.drawText(
+                QRectF(inner.left(), y, inner.width(), line_h),
+                Qt.AlignLeft | Qt.AlignVCenter,
+                line[:remaining],
+            )
+            remaining -= len(line) + 1
+            y += line_h
+        if blink and shown >= len(ev.text) and int(time.monotonic() * 2) % 2 == 0:
+            tx, ty = box.right() - 44, box.bottom() - 30
+            tri = QPainterPath()
+            tri.moveTo(tx - 10, ty - 7)
+            tri.lineTo(tx + 10, ty - 7)
+            tri.lineTo(tx, ty + 8)
+            tri.closeSubpath()
+            p.fillPath(tri, QColor(255, 255, 255, 220))
+
+    # ---------------------------------------------------------------- buttons
+    def choice_rects(self, count: int, has_prompt: bool) -> list[QRectF]:
+        h, gap = 66, 20
+        total = count * h + (count - 1) * gap
+        top = (self.H - total) / 2 + (30 if has_prompt else 0)
+        return [QRectF(self.W * 0.2, top + i * (h + gap), self.W * 0.6, h) for i in range(count)]
+
+    def paint_buttons(self, p: QPainter, rects: list[QRectF], hover: int, labels: list[str]) -> None:
+        p.setFont(self.name_font)
+        for i, (rect, label) in enumerate(zip(rects, labels)):
+            hovered = i == hover
+            path = QPainterPath()
+            path.addRoundedRect(rect, 16, 16)
+            p.fillPath(path, QColor(255, 255, 255, 235) if hovered else QColor(20, 20, 44, 215))
+            p.setPen(QPen(QColor(255, 255, 255, 190), 2))
+            p.drawPath(path)
+            p.setPen(QColor(20, 20, 44) if hovered else QColor(255, 255, 255))
+            p.drawText(rect.adjusted(20, 0, -20, 0), Qt.AlignCenter | Qt.TextWordWrap, label)
+
+    def paint_choice(self, p: QPainter, ev: ChoiceEvent, rects: list[QRectF], hover: int) -> None:
+        p.fillRect(0, 0, self.W, self.H, QColor(0, 0, 0, 120))
+        if ev.prompt:
+            p.setPen(QColor(255, 255, 255))
+            p.setFont(self.text_font)
+            top = rects[0].top() - 70 if rects else self.H * 0.3
+            p.drawText(
+                QRectF(self.W * 0.15, top, self.W * 0.7, 60),
+                Qt.AlignCenter | Qt.TextWordWrap,
+                ev.prompt,
+            )
+        self.paint_buttons(p, rects, hover, [o.text for o in ev.options])

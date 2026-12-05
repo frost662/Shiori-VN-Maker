@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+*.spec
+vnmaker-export-*/
+config.json
+.DS_Store
+Thumbs.db

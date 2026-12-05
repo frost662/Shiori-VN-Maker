@@ -1,0 +1,304 @@
+"""The form for editing whichever step is selected.
+
+Each step type gets plain-language fields (drop-downs of things that exist,
+never free-text identifiers). Fields write through Document.update_block, so
+typing is undoable and cannot create an invalid story.
+"""
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFileDialog,
+    QFormLayout,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSlider,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..engine import coerce
+from ..model import COMPARATORS, POSITIONS, ProjectError
+from .blocks import CMP_LABELS, SET_VERBS, TYPE_LABELS, position_label
+from .document import AUDIO_EXTS, IMAGE_EXTS, Document
+from .icons import badge
+
+CUSTOM = "__custom__"
+
+
+class BlockInspector(QScrollArea):
+    def __init__(self, doc: Document):
+        super().__init__()
+        self.doc = doc
+        self.scene_id = ""
+        self.index = -1
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.rebuild()
+
+    def set_block(self, scene_id: str, index: int) -> None:
+        self.scene_id, self.index = scene_id, index
+        self.rebuild()
+
+    # ----------------------------------------------------------------- helpers
+    def _block(self):
+        scene = self.doc.project.scenes.get(self.scene_id)
+        if scene and 0 <= self.index < len(scene.blocks):
+            return scene.blocks[self.index]
+        return None
+
+    def _set(self, **fields) -> None:
+        self.doc.update_block(self.scene_id, self.index, **fields)
+
+    def _set_structural(self, **fields) -> None:
+        self.doc.update_block(self.scene_id, self.index, structural=True, **fields)
+
+    def _combo(self, items: list[tuple[str, object]], current, on_change) -> QComboBox:
+        box = QComboBox()
+        for label, data in items:
+            box.addItem(label, data)
+        i = box.findData(current)
+        if i < 0:
+            box.addItem(f"(missing: {current})" if current else "(nothing chosen)", current)
+            i = box.count() - 1
+        box.setCurrentIndex(i)
+        box.currentIndexChanged.connect(lambda _i: on_change(box.currentData()))
+        return box
+
+    def _scene_items(self) -> list[tuple[str, object]]:
+        return [(s.name, sid) for sid, s in self.doc.project.scenes.items()]
+
+    def _char_items(self, narrator: bool = False) -> list[tuple[str, object]]:
+        items: list[tuple[str, object]] = [("Narrator (no name)", "")] if narrator else []
+        return items + [(c.name, cid) for cid, c in self.doc.project.characters.items()]
+
+    def _var_combo(self, current: str, on_change) -> QWidget:
+        names = list(self.doc.project.variables)
+        if not names:
+            note = QLabel("No variables yet. Add one in the Variables tab first.")
+            note.setWordWrap(True)
+            return note
+        return self._combo([(n, n) for n in names], current, on_change)
+
+    def _asset_row(self, kind: str, current: str, on_change, allow_none: bool = False) -> QWidget:
+        items: list[tuple[str, object]] = [("(none)", "")] if allow_none else []
+        items += [(Path(rel).name, rel) for rel in self.doc.list_assets(kind)]
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._combo(items, current, on_change), 1)
+        browse = QPushButton("Browse…")
+
+        def pick() -> None:
+            exts = IMAGE_EXTS if kind == "image" else AUDIO_EXTS
+            file, _ = QFileDialog.getOpenFileName(
+                self, "Choose a file", "", f"Files ({' '.join('*' + e for e in sorted(exts))})"
+            )
+            if file:
+                try:
+                    on_change(self.doc.import_asset(Path(file)))
+                except (ProjectError, OSError) as exc:
+                    from PySide6.QtWidgets import QMessageBox
+
+                    QMessageBox.warning(self, "Can't use that file", str(exc))
+                else:
+                    self.rebuild()
+
+        browse.clicked.connect(pick)
+        layout.addWidget(browse)
+        return row
+
+    def _note(self, text: str) -> QLabel:
+        """A hint line that wraps instead of stretching the panel."""
+        label = QLabel(text)
+        label.setWordWrap(True)
+        return label
+
+    def _text_field(self, value: str, on_edit) -> QLineEdit:
+        edit = QLineEdit(str(value))
+        edit.textEdited.connect(on_edit)
+        return edit
+
+    # ------------------------------------------------------------------ build
+    def rebuild(self) -> None:
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(10, 10, 10, 10)
+        block = self._block()
+        if block is None:
+            note = QLabel("Select a step to edit it here,\nor add one with the buttons under the stage.")
+            note.setObjectName("faint")
+            note.setAlignment(Qt.AlignCenter)
+            layout.addStretch(1)
+            layout.addWidget(note)
+            layout.addStretch(1)
+            self.setWidget(body)
+            return
+        head = QHBoxLayout()
+        head.setSpacing(10)
+        glyph = QLabel()
+        glyph.setPixmap(badge(block.type, 32))
+        head.addWidget(glyph)
+        title = QLabel(TYPE_LABELS[block.type])
+        title.setObjectName("h2")
+        head.addWidget(title, 1)
+        layout.addLayout(head)
+        form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.WrapAllRows)
+        form.setVerticalSpacing(4)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        layout.addLayout(form)
+        getattr(self, f"_build_{block.type}")(block, form, layout)
+        layout.addStretch(1)
+        self.setWidget(body)
+
+    def _build_say(self, block, form, layout) -> None:
+        form.addRow("Who speaks", self._combo(self._char_items(narrator=True), block.get("speaker", ""),
+                                              lambda v: self._set(speaker=v)))
+        text = QPlainTextEdit(str(block.get("text", "")))
+        text.setMinimumHeight(110)
+        text.setPlaceholderText("What do they say? Use {name} to show a variable's value.")
+        text.textChanged.connect(lambda: self._set(text=text.toPlainText()))
+        layout.addWidget(self._note("Text"))
+        layout.addWidget(text, 1)
+
+    def _build_bg(self, block, form, layout) -> None:
+        form.addRow("Picture", self._asset_row("image", block.get("image", ""), lambda v: self._set_structural(image=v)))
+        fade = QCheckBox("Fade in smoothly")
+        fade.setChecked(bool(block.get("fade", True)))
+        fade.toggled.connect(lambda on: self._set(fade=on))
+        form.addRow("", fade)
+        pix = QPixmap(str(self.doc.project.asset_path(block.get("image", "")))) if block.get("image") else QPixmap()
+        if not pix.isNull():
+            preview = QLabel()
+            preview.setPixmap(pix.scaled(220, 124, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            layout.addWidget(preview)
+
+    def _build_show(self, block, form, layout) -> None:
+        cid = block.get("char", "")
+        char = self.doc.project.characters.get(cid)
+
+        def change_char(value: str) -> None:
+            sprites = list(self.doc.project.characters[value].sprites) if value in self.doc.project.characters else []
+            self._set_structural(char=value, sprite=sprites[0] if sprites else "default")
+
+        form.addRow("Character", self._combo(self._char_items(), cid, change_char))
+        sprites = [(tag, tag) for tag in (char.sprites if char else {})]
+        form.addRow("Expression", self._combo(sprites, block.get("sprite", ""), lambda v: self._set(sprite=v)))
+
+        pos = block.get("pos", "center")
+        named = [(position_label(n).capitalize(), n) for n in POSITIONS]
+        items = named + ([(f"Custom ({position_label(pos)})", pos)] if not isinstance(pos, str) else [])
+        form.addRow("Where", self._combo(items, pos, lambda v: self._set_structural(pos=v)))
+        slider = QSlider(Qt.Horizontal)
+        slider.setRange(4, 96)
+        slider.setValue(round((pos if not isinstance(pos, str) else POSITIONS.get(pos, 0.5)) * 100))
+        slider.valueChanged.connect(lambda v: self._set(pos=v / 100))
+        form.addRow("Fine tune", slider)
+        layout.addWidget(self._note("Tip: you can also drag the character on the stage."))
+
+    def _build_hide(self, block, form, layout) -> None:
+        form.addRow("Character", self._combo(self._char_items(), block.get("char", ""), lambda v: self._set(char=v)))
+
+    def _build_set(self, block, form, layout) -> None:
+        form.addRow("Variable", self._var_combo(block.get("var", ""), lambda v: self._set(var=v)))
+        form.addRow("Do this", self._combo([(label, op) for op, label in SET_VERBS.items()], block.get("op", "="),
+                                           lambda v: self._set(op=v)))
+        form.addRow("Value", self._text_field(block.get("value", 0), lambda t: self._set(value=coerce(t))))
+
+    def _build_if(self, block, form, layout) -> None:
+        form.addRow("If variable", self._var_combo(block.get("var", ""), lambda v: self._set(var=v)))
+        form.addRow("", self._combo([(CMP_LABELS[c], c) for c in COMPARATORS], block.get("cmp", "=="),
+                                    lambda v: self._set(cmp=v)))
+        form.addRow("Value", self._text_field(block.get("value", 0), lambda t: self._set(value=coerce(t))))
+        form.addRow("Then go to", self._combo(self._scene_items(), block.get("goto", ""), lambda v: self._set(goto=v)))
+        layout.addWidget(self._note("If it isn't true, the story simply continues with the next step."))
+
+    def _build_jump(self, block, form, layout) -> None:
+        form.addRow("Go to scene", self._combo(self._scene_items(), block.get("goto", ""), lambda v: self._set(goto=v)))
+
+    def _build_music(self, block, form, layout) -> None:
+        form.addRow("Track", self._asset_row("audio", block.get("file", ""), lambda v: self._set_structural(file=v),
+                                             allow_none=True))
+        layout.addWidget(self._note("Choose “(none)” to stop the music."))
+
+    def _build_sfx(self, block, form, layout) -> None:
+        form.addRow("Sound", self._asset_row("audio", block.get("file", ""), lambda v: self._set_structural(file=v),
+                                             allow_none=True))
+
+    def _build_end(self, block, form, layout) -> None:
+        layout.addWidget(self._note("The story ends here and the player returns to the title screen."))
+
+    # ----------------------------------------------------------------- choices
+    def _options(self) -> list[dict]:
+        return copy.deepcopy(self._block().get("options", []))
+
+    def _edit_option(self, k: int, **fields) -> None:
+        options = self._options()
+        options[k].update(fields)
+        self._set(options=options)
+
+    def _edit_cond(self, k: int, **fields) -> None:
+        options = self._options()
+        options[k].setdefault("cond", {"var": "", "cmp": ">=", "value": 1}).update(fields)
+        self._set(options=options)
+
+    def _toggle_cond(self, k: int, on: bool) -> None:
+        options = self._options()
+        if on:
+            names = list(self.doc.project.variables)
+            options[k]["cond"] = {"var": names[0] if names else "", "cmp": ">=", "value": 1}
+        else:
+            options[k].pop("cond", None)
+        self._set_structural(options=options)
+
+    def _add_option(self) -> None:
+        options = self._options()
+        target = next((s for s in self.doc.project.scenes if s != self.scene_id), self.scene_id)
+        options.append({"text": f"Option {len(options) + 1}", "goto": target})
+        self._set_structural(options=options)
+
+    def _remove_option(self, k: int) -> None:
+        options = self._options()
+        del options[k]
+        self._set_structural(options=options)
+
+    def _build_choice(self, block, form, layout) -> None:
+        form.addRow("Question", self._text_field(block.get("prompt", ""), lambda t: self._set(prompt=t)))
+        options = block.get("options", [])
+        for k, opt in enumerate(options):
+            frame = QFrame()
+            frame.setFrameShape(QFrame.StyledPanel)
+            inner = QFormLayout(frame)
+            inner.addRow(f"Option {k + 1}", self._text_field(opt.get("text", ""), lambda t, k=k: self._edit_option(k, text=t)))
+            inner.addRow("Leads to", self._combo(self._scene_items(), opt.get("goto", ""), lambda v, k=k: self._edit_option(k, goto=v)))
+            cond = opt.get("cond")
+            check = QCheckBox("Only show this option if…")
+            check.setChecked(bool(cond))
+            check.toggled.connect(lambda on, k=k: self._toggle_cond(k, on))
+            inner.addRow("", check)
+            if cond:
+                inner.addRow("Variable", self._var_combo(cond.get("var", ""), lambda v, k=k: self._edit_cond(k, var=v)))
+                inner.addRow("", self._combo([(CMP_LABELS[c], c) for c in COMPARATORS], cond.get("cmp", ">="),
+                                             lambda v, k=k: self._edit_cond(k, cmp=v)))
+                inner.addRow("Value", self._text_field(cond.get("value", 1), lambda t, k=k: self._edit_cond(k, value=coerce(t))))
+            remove = QPushButton("Remove this option")
+            remove.setEnabled(len(options) > 1)
+            remove.clicked.connect(lambda _c=False, k=k: self._remove_option(k))
+            inner.addRow("", remove)
+            layout.addWidget(frame)
+        add = QPushButton("Add option")
+        add.clicked.connect(self._add_option)
+        layout.addWidget(add)

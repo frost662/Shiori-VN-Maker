@@ -1,0 +1,250 @@
+{
+  "format": 1,
+  "title": "Rainy Station",
+  "resolution": [
+    1280,
+    720
+  ],
+  "start": "platform",
+  "variables": {
+    "trust": 0
+  },
+  "characters": {
+    "mira": {
+      "name": "Mira",
+      "color": "#ff8fa3",
+      "sprites": {
+        "neutral": "assets/mira_neutral.png",
+        "smile": "assets/mira_smile.png"
+      }
+    },
+    "ken": {
+      "name": "Ken",
+      "color": "#7fb2ff",
+      "sprites": {
+        "neutral": "assets/ken_neutral.png",
+        "worried": "assets/ken_worried.png"
+      }
+    }
+  },
+  "scenes": {
+    "platform": {
+      "name": "On the platform",
+      "blocks": [
+        {
+          "type": "bg",
+          "image": "assets/station.png",
+          "fade": true
+        },
+        {
+          "type": "say",
+          "speaker": "",
+          "text": "The last train was delayed again. Rain hammered the roof of the empty platform."
+        },
+        {
+          "type": "show",
+          "char": "mira",
+          "sprite": "neutral",
+          "pos": "left"
+        },
+        {
+          "type": "say",
+          "speaker": "mira",
+          "text": "You're waiting for the 11:40 too? It might not come at all, you know."
+        },
+        {
+          "type": "choice",
+          "prompt": "What do you do?",
+          "options": [
+            {
+              "text": "Offer her half of your umbrella",
+              "goto": "umbrella"
+            },
+            {
+              "text": "Nod politely and stay quiet",
+              "goto": "quiet"
+            }
+          ]
+        }
+      ]
+    },
+    "umbrella": {
+      "name": "Umbrella",
+      "blocks": [
+        {
+          "type": "set",
+          "var": "trust",
+          "op": "+",
+          "value": 2
+        },
+        {
+          "type": "show",
+          "char": "mira",
+          "sprite": "smile",
+          "pos": "left"
+        },
+        {
+          "type": "say",
+          "speaker": "mira",
+          "text": "Oh! That's really kind. Honestly, I was starting to feel invisible."
+        },
+        {
+          "type": "jump",
+          "goto": "cafe"
+        }
+      ]
+    },
+    "quiet": {
+      "name": "Quiet",
+      "blocks": [
+        {
+          "type": "say",
+          "speaker": "",
+          "text": "Minutes crawl by. The rain doesn't let up."
+        },
+        {
+          "type": "show",
+          "char": "ken",
+          "sprite": "worried",
+          "pos": "right"
+        },
+        {
+          "type": "say",
+          "speaker": "ken",
+          "text": "Announcement just now: no more trains tonight. There's a cafe across the street, still open."
+        },
+        {
+          "type": "jump",
+          "goto": "cafe"
+        }
+      ]
+    },
+    "cafe": {
+      "name": "The cafe",
+      "blocks": [
+        {
+          "type": "hide",
+          "char": "ken"
+        },
+        {
+          "type": "bg",
+          "image": "assets/cafe.png",
+          "fade": true
+        },
+        {
+          "type": "show",
+          "char": "mira",
+          "sprite": "neutral",
+          "pos": "center"
+        },
+        {
+          "type": "say",
+          "speaker": "mira",
+          "text": "Hot chocolate at midnight. Terrible idea. I'm in."
+        },
+        {
+          "type": "set",
+          "var": "trust",
+          "op": "+",
+          "value": 1
+        },
+        {
+          "type": "choice",
+          "prompt": "Mira asks about your day.",
+          "options": [
+            {
+              "text": "Tell her the truth: it was a long one",
+              "goto": "honest"
+            },
+            {
+              "text": "Say it was fine",
+              "goto": "fine"
+            },
+            {
+              "text": "Ask about her instead (needs trust 3)",
+              "goto": "honest",
+              "cond": {
+                "var": "trust",
+                "cmp": ">=",
+                "value": 3
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "honest": {
+      "name": "Honest",
+      "blocks": [
+        {
+          "type": "set",
+          "var": "trust",
+          "op": "+",
+          "value": 2
+        },
+        {
+          "type": "show",
+          "char": "mira",
+          "sprite": "smile",
+          "pos": "center"
+        },
+        {
+          "type": "say",
+          "speaker": "mira",
+          "text": "Thank you for saying that. Most people don't."
+        },
+        {
+          "type": "if",
+          "var": "trust",
+          "cmp": ">=",
+          "value": 4,
+          "goto": "good_end"
+        },
+        {
+          "type": "jump",
+          "goto": "plain_end"
+        }
+      ]
+    },
+    "fine": {
+      "name": "Fine",
+      "blocks": [
+        {
+          "type": "say",
+          "speaker": "mira",
+          "text": "Right. Fine. Same here."
+        },
+        {
+          "type": "jump",
+          "goto": "plain_end"
+        }
+      ]
+    },
+    "good_end": {
+      "name": "Good ending",
+      "blocks": [
+        {
+          "type": "say",
+          "speaker": "",
+          "text": "By the time the first morning train arrived, you had each other's numbers. (trust: {trust})"
+        },
+        {
+          "type": "end"
+        }
+      ]
+    },
+    "plain_end": {
+      "name": "Plain ending",
+      "blocks": [
+        {
+          "type": "say",
+          "speaker": "",
+          "text": "You caught the first train home, alone with your thoughts. (trust: {trust})"
+        },
+        {
+          "type": "end"
+        }
+      ]
+    }
+  }
+}
