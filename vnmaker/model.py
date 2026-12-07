@@ -30,7 +30,7 @@ def _number(value: Any) -> bool:
 BLOCK_FIELDS: dict[str, dict[str, Any]] = {
     "bg": {"image": "", "fade": True},
     "show": {"char": "", "sprite": "default", "pos": "center", "lift": 0, "scale": 100, "flip": False,
-             "effect": "none", "layers": {}},
+             "effect": "none", "layers": {}, "preset": ""},
     "hide": {"char": ""},
     "say": {"speaker": "", "text": "", "talk_effect": "none"},
     "choice": {"prompt": "", "options": []},
@@ -103,9 +103,14 @@ class Character:
     color: str = "#ffffff"
     # expression tag -> image path relative to the project folder
     sprites: dict[str, str] = field(default_factory=dict)
+    # preset name -> {"sprite": expression tag, "layers": {layer key: on or off}} for .psd sprites
+    presets: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"name": self.name, "color": self.color, "sprites": dict(self.sprites)}
+        data: dict[str, Any] = {"name": self.name, "color": self.color, "sprites": dict(self.sprites)}
+        if self.presets:
+            data["presets"] = {k: dict(v) for k, v in self.presets.items()}
+        return data
 
     @classmethod
     def from_dict(cls, id: str, raw: dict[str, Any]) -> "Character":
@@ -114,6 +119,7 @@ class Character:
             name=raw.get("name", id),
             color=raw.get("color", "#ffffff"),
             sprites=dict(raw.get("sprites", {})),
+            presets={k: dict(v) for k, v in raw.get("presets", {}).items()},
         )
 
 
@@ -316,6 +322,12 @@ def validate(project: Project, check_assets: bool = True) -> list[Problem]:
                 char = project.characters.get(cid)
                 if char is None:
                     err(sid, i, f"Shows unknown character {cid!r}")
+                elif block.get("preset"):
+                    preset = char.presets.get(block.get("preset"))
+                    if preset is None:
+                        err(sid, i, f"{cid} has no preset named {block.get('preset')!r}")
+                    elif preset.get("sprite") not in char.sprites:
+                        err(sid, i, f"Preset {block.get('preset')!r} uses a sprite that is gone")
                 elif block.get("sprite") not in char.sprites:
                     warn(sid, i, f"{cid} has no sprite named {block.get('sprite')!r}")
                 if block.get("pos") not in POSITIONS and not isinstance(

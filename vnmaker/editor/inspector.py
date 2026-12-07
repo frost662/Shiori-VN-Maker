@@ -202,16 +202,28 @@ class BlockInspector(QScrollArea):
 
         def change_char(value: str) -> None:
             sprites = list(self.doc.project.characters[value].sprites) if value in self.doc.project.characters else []
-            self._set_structural(char=value, sprite=sprites[0] if sprites else "default")
+            self._set_structural(char=value, sprite=sprites[0] if sprites else "default", preset="", layers={})
+
+        def change_expression(value: str) -> None:
+            if value.startswith("preset:"):  # a saved look of a .psd picture
+                name = value[len("preset:"):]
+                preset = char.presets.get(name, {}) if char else {}
+                self._set_structural(preset=name, sprite=preset.get("sprite", ""), layers={})
+            else:
+                self._set_structural(preset="", sprite=value, layers={})
 
         form.addRow("Character", self._combo(self._char_items(), cid, change_char))
-        sprites = [(tag, tag) for tag in (char.sprites if char else {})]
-        form.addRow("Expression", self._combo(sprites, block.get("sprite", ""),
-                                             lambda v: self._set_structural(sprite=v, layers={})))
-        sprite_rel = char.sprites.get(block.get("sprite", ""), "") if char else ""
+        items = [(tag, tag) for tag in (char.sprites if char else {})]
+        items += [(f"{name}  (preset)", f"preset:{name}") for name in (char.presets if char else {})]
+        current = f"preset:{block.get('preset')}" if block.get("preset") else block.get("sprite", "")
+        form.addRow("Expression", self._combo(items, current, change_expression))
+        preset = char.presets.get(block.get("preset")) if char and block.get("preset") else None
+        base = dict(preset.get("layers", {})) if preset else {}
+        sprite_tag = preset.get("sprite", "") if preset else block.get("sprite", "")
+        sprite_rel = char.sprites.get(sprite_tag, "") if char else ""
         sheet = self.doc.sprite_sheet(sprite_rel)
         if sheet is not None:  # a .psd expression: its layers as a tree to tick
-            form.addRow(self._layer_panel(sheet, block))
+            form.addRow(self._layer_panel(sheet, block, base))
 
         pos = block.get("pos", "center")
         named = [(position_label(n).capitalize(), n) for n in POSITIONS]
@@ -235,11 +247,18 @@ class BlockInspector(QScrollArea):
                                     "the bottom of the screen, and a negative height moves it down, so a big "
                                     "size can show only the upper half of the body. Size 100% is the picture as drawn."))
 
-    def _layer_panel(self, sheet, block) -> QWidget:
-        """A .psd sprite's layers as a tree: groups fold, tick boxes switch, search finds."""
+    def _layer_panel(self, sheet, block, base: dict | None = None) -> QWidget:
+        """A .psd sprite's layers as a tree: groups fold, tick boxes switch, search finds.
+
+        ``base`` is the look of the preset in use (its layer switches); ticks on the step win over it.
+        """
         from ..layers import walk
 
+        base = base or {}
         overrides = block.get("layers") or {}
+
+        def own_state(node) -> bool:
+            return bool(overrides.get(node.key, base.get(node.key, node.visible)))
         panel = QWidget()
         column = QVBoxLayout(panel)
         column.setContentsMargins(0, 0, 0, 0)
@@ -259,7 +278,7 @@ class BlockInspector(QScrollArea):
                     label += f"   ({sum(1 for _ in walk(node.children))} layers)"
                 item.setText(0, label)
                 item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-                item.setCheckState(0, Qt.Checked if overrides.get(node.key, node.visible) else Qt.Unchecked)
+                item.setCheckState(0, Qt.Checked if own_state(node) else Qt.Unchecked)
                 if parent is None:
                     tree.addTopLevelItem(item)
                 else:
@@ -297,7 +316,7 @@ class BlockInspector(QScrollArea):
         def reset() -> None:
             tree.blockSignals(True)
             for node in walk(sheet.nodes):
-                items[node.key].setCheckState(0, Qt.Checked if node.visible else Qt.Unchecked)
+                items[node.key].setCheckState(0, Qt.Checked if base.get(node.key, node.visible) else Qt.Unchecked)
             tree.blockSignals(False)
             self._set(layers={})
 

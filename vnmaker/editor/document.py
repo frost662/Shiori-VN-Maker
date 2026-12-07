@@ -378,6 +378,22 @@ class Document(QObject):
             sprites[tag] = rel
         return tag
 
+    def add_preset(self, cid: str, name: str, sprite: str, layers: dict[str, bool]) -> str:
+        """Save a look of a .psd sprite (which layers are on) under a name."""
+        char = self.project.characters[cid]
+        name = name.strip()
+        if not name:
+            raise ProjectError("Give the preset a name, for example: sad")
+        if name in char.presets:
+            raise ProjectError(f"{char.name} already has a preset called {name!r}")
+        with self.edit():
+            char.presets[name] = {"sprite": sprite, "layers": {k: bool(v) for k, v in layers.items()}}
+        return name
+
+    def remove_preset(self, cid: str, name: str) -> None:
+        with self.edit():
+            self.project.characters[cid].presets.pop(name, None)
+
     def rename_sprite(self, cid: str, old: str, new: str) -> str:
         """Rename an expression and keep every 'show' block that used it working."""
         sprites = self.project.characters[cid].sprites

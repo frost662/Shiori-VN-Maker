@@ -296,6 +296,22 @@ class StoryEngine:
         self.current = event
         return event
 
+    def _sprite_for(self, block: Block) -> tuple[str, dict | None]:
+        """The expression a show step uses, and the layer switches of its preset (if it has one)."""
+        char = self.project.characters.get(block.get("char", ""))
+        preset = char.presets.get(block.get("preset")) if char and block.get("preset") else None
+        if preset is not None:
+            return str(preset.get("sprite", "")), dict(preset.get("layers", {}))
+        return block.get("sprite", "default"), None
+
+    @staticmethod
+    def _layers_for(block: Block, preset_layers: dict | None) -> dict | None:
+        """Preset switches, with any layer ticked on the step itself winning over them."""
+        layers = dict(preset_layers or {})
+        if isinstance(block.get("layers"), dict):
+            layers.update(block.get("layers"))
+        return layers or None
+
     def _execute(self, block) -> Event | None:
         st = self.state
         t = block.type
@@ -347,13 +363,14 @@ class StoryEngine:
             pos = block.get("pos", "center")
             if pos not in POSITIONS and not isinstance(pos, (int, float)):
                 raise StoryError(f"Unknown position {pos!r}")
+            sprite, preset_layers = self._sprite_for(block)
             entry = StageEntry(
-                block.get("sprite", "default"),
+                sprite,
                 pos,
                 float(block.get("lift", 0)) / 100,
                 max(0.01, float(block.get("scale", 100)) / 100),
                 bool(block.get("flip", False)),
-                (dict(block.get("layers")) or None) if isinstance(block.get("layers"), dict) else None,
+                self._layers_for(block, preset_layers),
             )
             st.stage[block.get("char", "")] = entry
             if block.get("effect", "none") != "none":

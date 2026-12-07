@@ -358,9 +358,18 @@ class CharactersPanel(QWidget):
         self.sprites.itemDoubleClicked.connect(lambda _item: self.request_rename_sprite())
         layout.addWidget(self.sprites, 1)
         layout.addLayout(_buttons(("Add sprite…", self.request_add_sprite), ("Remove sprite", self.request_remove_sprite)))
+        self.preset_label = QLabel("PSD presets (saved looks of a .psd picture)")
+        layout.addWidget(self.preset_label)
+        self.presets = QListWidget()
+        self.presets.setMaximumHeight(96)
+        self.presets.setSelectionMode(QAbstractItemView.SingleSelection)
+        layout.addWidget(self.presets)
+        layout.addLayout(_buttons(("Add PSD preset…", self.request_add_preset),
+                                  ("Delete preset", self.request_delete_preset)))
         self._ids: list[str] = []
         doc.structure_changed.connect(self.refresh)
         doc.assets_changed.connect(self._refresh_sprites)
+        doc.content_changed.connect(lambda *_a: self._refresh_presets())
         self.refresh()
 
     def current_character(self) -> str:
@@ -395,7 +404,40 @@ class CharactersPanel(QWidget):
         self.chars.blockSignals(False)
         self._refresh_sprites()
 
+    def _refresh_presets(self) -> None:
+        cid = self.current_character()
+        char = self.doc.project.characters.get(cid)
+        self.presets.clear()
+        for name, preset in (char.presets.items() if char else []):
+            item = QListWidgetItem(f"{name}   ({preset.get('sprite', '')})")
+            item.setData(Qt.UserRole, name)
+            self.presets.addItem(item)
+
+    def request_add_preset(self) -> None:
+        from .psd_presets import PresetDialog
+
+        cid = self.current_character()
+        if not cid:
+            _warn(self, "No character", "Add or select a character first.")
+            return
+        dialog = PresetDialog(self.doc, cid, self)
+        if not dialog.exec():
+            return
+        name, sprite, layers = dialog.values()
+        try:
+            self.doc.add_preset(cid, name, sprite, layers)
+        except ProjectError as exc:
+            _warn(self, "Can't add preset", str(exc))
+
+    def request_delete_preset(self) -> None:
+        item = self.presets.currentItem()
+        cid = self.current_character()
+        if item is None or not cid:
+            return
+        self.doc.remove_preset(cid, item.data(Qt.UserRole))
+
     def _refresh_sprites(self) -> None:
+        self._refresh_presets()
         cid = self.current_character()
         char = self.doc.project.characters.get(cid)
         self.sprites.blockSignals(True)

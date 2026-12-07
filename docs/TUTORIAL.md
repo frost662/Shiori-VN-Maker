@@ -57,7 +57,7 @@ This walk-through builds a tiny story with one character and one choice. Follow 
 
 1. Choose New story on the first screen (or File > New story…). Type a story name and a version, such as 1.0, then press Create story. Your story is made in the Story folder next to Shiori VN Maker, with its story.vnproj file and an assets folder.
 2. Open the Files panel (the picture icon on the far left). Drag a picture from Windows Explorer onto the list. It is copied into the story's assets folder. Do this for a background, for example a room, and for a character picture.
-3. Open the Characters panel (the person icon). Click Add, type a name, then drag a character picture onto the Sprites box. A file named mira_smile.png becomes an expression called smile. A Photoshop file (.psd) can also be added: every picture layer comes in, so one file can hold many expressions. Pick the layers to show in the Show character step. Layer opacity, blend modes, clipping masks, layer masks and invert and solid colour layers are kept. Other adjustment layers (curves, levels, hue and saturation and so on) are left out, and the editor lists them when the file is added.
+3. Open the Characters panel (the person icon). Click Add, type a name, then drag a character picture onto the Sprites box. A file named mira_smile.png becomes an expression called smile. A Photoshop file (.psd) can also be added: every picture layer comes in, so one file can hold many expressions. To save looks of a .psd, click Add PSD preset under the sprites, choose the picture, name the look (for example sad, happy or neutral) and tick its layers. Then pick it by name in the Show character step. Pick the layers to show in the Show character step. Layer opacity, blend modes, clipping masks, layer masks and invert and solid colour layers are kept. Other adjustment layers (curves, levels, hue and saturation and so on) are left out, and the editor lists them when the file is added.
 4. Open the Scenes panel. Select the scene the story should begin in and press Start here. Double-click its name to rename it, for example Intro.
 5. In the step list, click Background in the quick-add row. Pick the room picture in the Picture box of the step on the right.
 6. Click Character in the quick-add row. Choose the character and an expression, and choose where they stand (left, centre or right).
@@ -93,7 +93,7 @@ The bottom edge shows which scene and step are selected, and whether everything 
 
 - **New story…**: Asks for a story name and version, then makes the story in the Story folder. Shortcut Ctrl+N.
 - **Open story…**: Opens a story.vnproj file. Shortcut Ctrl+O.
-- **Export game…**: Makes a zip of the finished game, laid out like Ren'Py's: one folder with <Name>.exe to double-click (it holds the whole program in one file), and a game folder with the story file and every picture and sound. Players need nothing else. The setup installs PyInstaller, which builds the .exe. Export works on the story as it is now. Saves are kept in the player's user data, not in the game folder.
+- **Export game…**: Makes a zip of the finished game, laid out like Ren'Py's: one folder with <Name>.exe to double-click (it holds the whole program in one file), and a game folder with the story file and every picture and sound. Players need nothing else. The setup installs PyInstaller, which builds the .exe. Export works on the story as it is now. Saves go to a saves folder next to the exe, so they stay with the game.
 - **Save**: Saves the story. Shortcut Ctrl+S. Saving writes the whole story file atomically, so a crash cannot leave a half-written file.
 - **Exit**: Closes the editor.
 
@@ -239,12 +239,12 @@ Each step type does one thing. The inspector shows the fields for the selected s
 ### Show character (show)
 
 - **Character**: Who appears. A character only stays on stage within the scene that shows them: each scene starts with an empty stage, so show them again in every scene they appear in. Hide character removes them from the stage.
-- **Expression**: Which sprite of the character to show.
+- **Expression**: Which sprite of the character to show. The list also has the character's PSD presets, marked (preset); picking one sets the picture and the layers saved in it.
 - **Layers**: Only for a sprite made from a .psd file: the Photoshop layers as a tree. Click the arrow on a group to fold or open it, and type in Find a layer to search. Tick a layer to show it, or untick it to hide it; ticking or unticking a group switches all of its layers. All on, All off and Reset change every layer at once. Changing the Expression resets the ticks to the file's own visibility.
 - **Where**: Left, centre or right on the stage, or a far-left and far-right position.
 - **Across**: The exact left-to-right position, 0% (left edge) to 100% (right edge). Changing it moves the character away from the named position.
 - **Height**: How far the character is lifted off the bottom of the screen, as a percentage of the screen height. Negative values move the character down past the bottom edge, which is useful with a large Size to show only the upper half of a body. Range: -300% to 100%.
-- **Size**: The picture's size, 20% to 250%. 100% is the picture as drawn.
+- **Size**: The picture's size, 20% to 350%. 100% is the picture as drawn.
 - **Mirror sideways**: Flips the picture left to right.
 - **Effect when it appears**: Optional. A short effect (shake, pop, bounce or jump) played once as the character appears. See the Effect step for what each one does.
 
