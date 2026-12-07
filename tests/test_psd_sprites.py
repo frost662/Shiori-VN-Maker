@@ -332,3 +332,18 @@ def test_size_is_applied_to_the_source_once(story, qapp):
     bigger = r.sprite_pix(rel, None, 2.0)
     assert abs(bigger.width() - 2 * base.width()) <= 2
     assert abs(bigger.height() - 2 * base.height()) <= 2
+
+
+def test_size_goes_up_to_350_percent(story, qapp):
+    from vnmaker.editor.document import Document
+    from vnmaker.editor.inspector import BlockInspector
+    from PySide6.QtWidgets import QSpinBox
+
+    project, _rel, _folder = story
+    doc = Document(project, project.root / "story.vnproj")
+    ins = BlockInspector(doc)
+    ins.set_block("start", 0)
+    size = [box for box in ins.findChildren(QSpinBox) if box.suffix() == "%" and box.maximum() > 100 and box.maximum() != 100][-1]
+    assert size.maximum() == 350
+    size.setValue(350)
+    assert project.scenes["start"].blocks[0].get("scale") == 350

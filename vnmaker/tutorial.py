@@ -341,7 +341,7 @@ SECTIONS: list[dict[str, Any]] = [
                 ("Height", "How far the character is lifted off the bottom of the screen, as a percentage of the screen "
                            "height. Negative values move the character down past the bottom edge, which is useful "
                            "with a large Size to show only the upper half of a body. Range: -300% to 100%."),
-                ("Size", "The picture's size, 20% to 250%. 100% is the picture as drawn."),
+                ("Size", "The picture's size, 20% to 350%. 100% is the picture as drawn."),
                 ("Mirror sideways", "Flips the picture left to right."),
                 ("Effect when it appears", "Optional. A short effect (shake, pop, bounce or jump) played once as the "
                                            "character appears. See the Effect step for what each one does."),

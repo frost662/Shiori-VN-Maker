@@ -222,7 +222,7 @@ class BlockInspector(QScrollArea):
                                                   lambda v: self._set(pos=v / 100)))
         form.addRow("Height (%)", self._number_box(block.get("lift", 0), -300, 100,
                                                   lambda v: self._set(lift=v)))
-        form.addRow("Size (%)", self._number_box(block.get("scale", 100), 20, 250,
+        form.addRow("Size (%)", self._number_box(block.get("scale", 100), 20, 350,
                                                 lambda v: self._set(scale=v)))
         mirror = QCheckBox("Mirror sideways")
         mirror.setChecked(bool(block.get("flip", False)))
