@@ -202,13 +202,15 @@ def unpack(source: str | Path, folder: str | Path) -> Path:
     return folder
 
 
-def run_packed(game_dir: str | Path) -> int:
-    """Start the game from its archives: unpack to a temporary folder, play, then remove it."""
+def run_packed(game_dir: str | Path, save_dir: str | Path | None = None) -> int:
+    """Start the game from its archives: unpack to a temporary folder, play, then remove it.
+
+    Saves go to ``save_dir`` when it is given, so they can sit next to the exe."""
     from .player import run
 
     temp = Path(tempfile.mkdtemp(prefix="vnmaker-game-"))
     try:
         unpack(game_dir, temp)
-        return run(temp / PROJECT_FILE)
+        return run(temp / PROJECT_FILE, save_dir)
     finally:
         shutil.rmtree(temp, ignore_errors=True)

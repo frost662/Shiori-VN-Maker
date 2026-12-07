@@ -121,7 +121,7 @@ SECTIONS: list[dict[str, Any]] = [
                                  "<Name>.exe to double-click (it holds the whole program in one file), and a game folder with "
                                  "the story file and every picture and sound. Players need nothing else. The setup "
                                  "installs PyInstaller, which builds the .exe. Export works on the story as it is now. "
-                                 "Saves are kept in the player's user data, not in the game folder."),
+                                 "Saves go to a saves folder next to the exe, so they stay with the game."),
                 ("Save", "Saves the story. Shortcut Ctrl+S. Saving writes the whole story file atomically, so a crash "
                          "cannot leave a half-written file."),
                 ("Exit", "Closes the editor."),

@@ -127,8 +127,8 @@ screen > Look). Its window opacity setting fades the dialogue box during play an
 The player's settings (display mode, text speed, window opacity, volumes and so on) are saved
 in `config.json` next to the save slots.
 
-Saves go to your user data folder (`VNMaker/<story title>/saves`), so a finished
-game works even when installed somewhere read-only.
+Saves go to a `saves` folder next to the exe, so they stay with the game. The game
+folder must be writable for saving to work.
 
 ## Project format
 

@@ -919,7 +919,8 @@ class VNPlayer(QWidget):
         super().closeEvent(e)
 
 
-def run(project_path: str | Path) -> int:
+def run(project_path: str | Path, save_dir: str | Path | None = None) -> int:
+    """Play a story. ``save_dir`` is where saves and settings go (default: the user's data folder)."""
     from .model import ProjectError
 
     app = QApplication.instance() or QApplication(sys.argv)
@@ -928,6 +929,6 @@ def run(project_path: str | Path) -> int:
     except ProjectError as exc:
         QMessageBox.critical(None, "Cannot open story", str(exc))
         return 1
-    player = VNPlayer(project)
+    player = VNPlayer(project, save_dir=save_dir)
     player.show()
     return app.exec()

@@ -8,7 +8,7 @@ The layout follows Ren'Py's: one folder, with the program next to a ``game`` fol
             story.vnproj    the dialogue, scenes and settings
             assets/         every picture and sound, sub folders kept
 
-Saves are not kept in the game folder: the player's saves go to their own user data folder.
+Saves go to a saves folder next to the exe, so they stay with the game.
 """
 from __future__ import annotations
 
@@ -36,8 +36,10 @@ from pathlib import Path
 
 from vnmaker.pak import run_packed
 
-GAME = Path(sys.executable).resolve().parent / "game"
-raise SystemExit(run_packed(GAME))
+HERE = Path(sys.executable).resolve().parent
+GAME = HERE / "game"
+SAVES = HERE / "saves"  # saves and settings are kept in this folder, next to the exe
+raise SystemExit(run_packed(GAME, SAVES))
 '''
 
 

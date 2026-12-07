@@ -142,7 +142,7 @@ def test_run_packed_plays_from_a_temporary_folder_then_removes_it(story_folder, 
     pack_folder(story_folder, tmp_path / "game")
     seen = {}
 
-    def fake_run(project_path):
+    def fake_run(project_path, save_dir=None):
         seen["path"] = project_path
         seen["exists_during"] = project_path.is_file()
         seen["art_during"] = (project_path.parent / "assets" / "backgrounds" / "night.png").is_file()
@@ -158,7 +158,7 @@ def test_run_packed_removes_the_folder_even_when_the_game_crashes(story_folder, 
     pack_folder(story_folder, tmp_path / "game")
     seen = {}
 
-    def crashing(project_path):
+    def crashing(project_path, save_dir=None):
         seen["path"] = project_path
         raise RuntimeError("boom")
 

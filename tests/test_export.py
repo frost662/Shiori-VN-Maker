@@ -69,9 +69,11 @@ def test_the_launcher_is_only_the_player_not_the_editor(story, tmp_path):
     text = fake_build.launchers[-1]
     compile(text, "launch.py", "exec")                 # valid Python
     assert "from vnmaker.pak import run_packed" in text
-    assert "run_packed(GAME)" in text
+    assert "run_packed(GAME, SAVES)" in text
+    assert "SAVES = HERE / \"saves\"" in text
     assert "vnmaker.editor" not in text
-    assert 'Path(sys.executable).resolve().parent / "game"' in text  # the game folder beside the exe
+    assert 'Path(sys.executable).resolve().parent' in text  # the game folder beside the exe
+    assert 'HERE / "game"' in text
 
 
 def test_export_does_not_move_or_change_the_open_story(story, tmp_path):

@@ -126,9 +126,9 @@ Keys:
 The game's button bar, the settings, the gallery and the help open inside the
 game window, over the story.
 
-Saves are kept in your Windows user data folder (AppData\Local\VNMaker), in a
-folder named after the story. This means the game still works when it is
-installed somewhere that cannot be written to.
+Saves go to a folder named saves, next to the game's exe. Keep the saves folder
+with the game when you move it. The game needs to be able to write to its own
+folder for saving to work.
 
 
 WHAT IS IN THIS FOLDER
