@@ -242,7 +242,7 @@ Each step type does one thing. The inspector shows the fields for the selected s
 - **Expression**: Which sprite of the character to show.
 - **Where**: Left, centre or right on the stage, or a far-left and far-right position.
 - **Across**: The exact left-to-right position, 0% (left edge) to 100% (right edge). Changing it moves the character away from the named position.
-- **Height**: How far the character is lifted off the bottom of the screen, 0% to 100% of the screen height.
+- **Height**: How far the character is lifted off the bottom of the screen, as a percentage of the screen height. Negative values move the character down past the bottom edge, which is useful with a large Size to show only the upper half of a body. Range: -300% to 100%.
 - **Size**: The picture's size, 20% to 250%. 100% is the picture as drawn.
 - **Mirror sideways**: Flips the picture left to right.
 - **Effect when it appears**: Optional. A short effect (shake, pop, bounce or jump) played once as the character appears. See the Effect step for what each one does.

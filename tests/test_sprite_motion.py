@@ -161,6 +161,14 @@ def test_the_good_story_has_no_effect_problems():
 
 # -- placement ----------------------------------------------------------------
 
+def test_negative_height_moves_the_character_down(qapp):
+    p = Project(title="Down", width=1000, height=500)
+    p.add_character("mira", "Mira", "#ff8899")
+    r = Renderer(p)
+    down = r.sprite_rect("mira", StageEntry("none", 0.5, lift=-0.5))
+    assert down.bottom() == pytest.approx(750)  # half a screen below the bottom edge
+
+
 def test_placeholder_sprite_moves_up_and_shrinks_with_height_and_size(qapp):
     p = Project(title="Place", width=1000, height=500)
     p.add_character("mira", "Mira", "#ff8899")

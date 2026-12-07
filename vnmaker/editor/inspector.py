@@ -213,7 +213,7 @@ class BlockInspector(QScrollArea):
         across = POSITIONS.get(pos, 0.5) if isinstance(pos, str) else pos
         form.addRow("Across (%)", self._number_box(across * 100, 0, 100,
                                                   lambda v: self._set(pos=v / 100)))
-        form.addRow("Height (%)", self._number_box(block.get("lift", 0), 0, 100,
+        form.addRow("Height (%)", self._number_box(block.get("lift", 0), -300, 100,
                                                   lambda v: self._set(lift=v)))
         form.addRow("Size (%)", self._number_box(block.get("scale", 100), 20, 250,
                                                 lambda v: self._set(scale=v)))
@@ -224,8 +224,9 @@ class BlockInspector(QScrollArea):
         form.addRow("Effect when it appears", self._combo(
             [("None", "none")] + [(label, key) for key, label in EFFECTS.items()],
             block.get("effect", "none"), lambda v: self._set(effect=v)))
-        layout.addWidget(self._note("Tip: you can also drag the character on the stage. Height lifts it off the "
-                                    "bottom of the screen. Size 100% is the picture as drawn."))
+        layout.addWidget(self._note("Tip: you can also drag the character on the stage. Height lifts it up off "
+                                    "the bottom of the screen, and a negative height moves it down, so a big "
+                                    "size can show only the upper half of the body. Size 100% is the picture as drawn."))
 
     def _build_effect(self, block, form, layout) -> None:
         form.addRow("Character", self._combo(self._char_items(), block.get("char", ""),
