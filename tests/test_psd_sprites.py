@@ -323,3 +323,12 @@ def test_an_unscaled_sprite_is_drawn_sharp_at_a_fractional_position(story, qapp)
     expected = pix.toImage().pixelColor(pix.width() // 2, pix.height() // 2)
     got = canvas.pixelColor(x, y)
     assert got == expected
+
+
+def test_size_is_applied_to_the_source_once(story, qapp):
+    project, rel, _folder = story
+    r = Renderer(project)
+    base = r.sprite_pix(rel, None, 1.0)
+    bigger = r.sprite_pix(rel, None, 2.0)
+    assert abs(bigger.width() - 2 * base.width()) <= 2
+    assert abs(bigger.height() - 2 * base.height()) <= 2

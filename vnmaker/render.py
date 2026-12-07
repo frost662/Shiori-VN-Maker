@@ -96,17 +96,18 @@ class Renderer:
         """How much a picture of this size is shrunk (or grown) to fit the stage."""
         return min(self.H * 0.92 / height, self.W * 0.42 / width)
 
-    def sprite_pix(self, rel: str, overrides: dict[str, bool] | None = None) -> QPixmap | None:
-        """The picture for a sprite, sized to fit the stage.
+    def sprite_pix(self, rel: str, overrides: dict[str, bool] | None = None, size: float = 1.0) -> QPixmap | None:
+        """The picture for a sprite, sized to fit the stage and then multiplied by ``size``.
 
         ``rel`` is a picture, or a layer manifest; for a manifest ``overrides`` says which
-        layers are on (name -> bool). Missing layers fall back to their default.
+        layers are on (name -> bool). The picture is resampled from its source once, to its
+        final size, so a Size above 100% stays sharp instead of being enlarged from a copy.
         """
         if layered.is_layered(rel):
             sheet = self.sheet(rel)
             if sheet is None:
                 return None
-            ratio = self.fit(sheet.width, sheet.height)
+            ratio = self.fit(sheet.width, sheet.height) * size
             shown = frozenset(k for k, v in layered.effective(sheet, overrides).items() if v)
             key: object = (rel, shown, round(ratio, 4))
             if key not in self._sprite_cache:  # drawn at the size it is shown, never at full PSD size
@@ -116,7 +117,7 @@ class Renderer:
         base = self.pix(rel)
         if base is None:
             return None
-        ratio = self.fit(base.width(), base.height())
+        ratio = self.fit(base.width(), base.height()) * size
         key = (rel, round(ratio, 4))
         if key not in self._sprite_cache:
             fitted = smooth_scale(base.toImage(), round(base.width() * ratio), round(base.height() * ratio))
@@ -183,14 +184,13 @@ class Renderer:
         dx, dy, k = motion
         char = self.project.characters.get(cid)
         cx = (stage_x(entry.pos) + dx) * self.W
-        size = entry.scale * k
         bottom = self.H * (1.0 - entry.lift - dy)
         rel = char.sprites.get(entry.sprite, "") if char else ""
-        pix = self.sprite_pix(rel, entry.layers) if rel else None
+        pix = self.sprite_pix(rel, entry.layers, entry.scale) if rel else None
         if pix is not None:
-            w, h = pix.width() * size, pix.height() * size
+            w, h = pix.width() * k, pix.height() * k
             return QRectF(cx - w / 2, bottom - h, w, h)
-        w, h = self.W * 0.18 * size, self.H * 0.82 * size
+        w, h = self.W * 0.18 * entry.scale * k, self.H * 0.82 * entry.scale * k
         return QRectF(cx - w / 2, bottom - h, w, h)
 
     def paint_sprite(self, p: QPainter, cid: str, entry, alpha: float = 1.0,
@@ -198,7 +198,7 @@ class Renderer:
         char = self.project.characters.get(cid)
         rect = self.sprite_rect(cid, entry, motion)
         rel = char.sprites.get(entry.sprite, "") if char else ""
-        pix = self.sprite_pix(rel, entry.layers) if rel else None
+        pix = self.sprite_pix(rel, entry.layers, entry.scale) if rel else None
         p.save()
         p.setOpacity(alpha)
         if entry.flip:
