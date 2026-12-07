@@ -41,6 +41,7 @@ from ..model import ProjectError
 from .document import AUDIO_EXTS, IMAGE_EXTS, Document
 from .icons import icon as ui_icon
 from .theme import T
+from .widgets import fit_combo
 
 MIME_ASSET = "application/x-vn-asset"  # payload: relative file path
 MIME_SPRITE = "application/x-vn-sprite"  # payload: "<character id>/<sprite tag>"
@@ -739,8 +740,9 @@ class VariablesPanel(QWidget):
         header.setSectionResizeMode(0, QHeaderView.Stretch)
         header.setSectionResizeMode(1, QHeaderView.Fixed)
         header.setSectionResizeMode(2, QHeaderView.Fixed)
-        self.table.setColumnWidth(1, 86)
-        self.table.setColumnWidth(2, 76)
+        header.setMinimumSectionSize(110)  # room for "Starts at" and a type such as "Yes / no"
+        self.table.setColumnWidth(1, 132)
+        self.table.setColumnWidth(2, 124)
         self.table.setMinimumHeight(140)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.itemDoubleClicked.connect(self._double_clicked)
@@ -784,7 +786,8 @@ class VariablesPanel(QWidget):
             name_item.setToolTip(f"{name}: double-click the name to rename it")
             self.table.setItem(row, 0, name_item)
 
-            combo = QComboBox()
+            combo = fit_combo(QComboBox())
+            combo.setMinimumWidth(116)
             for kind, label in VALUE_TYPES:
                 combo.addItem(label, kind)
             combo.setCurrentIndex([k for k, _ in VALUE_TYPES].index(value_type(value)))
