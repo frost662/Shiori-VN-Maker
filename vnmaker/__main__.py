@@ -16,22 +16,23 @@ def main(argv: list[str] | None = None) -> int:
     play.add_argument("project", help="path to a .vnproj file")
     check = sub.add_parser("check", help="look for mistakes in a story")
     check.add_argument("project", help="path to a .vnproj file")
-    pack_cmd = sub.add_parser("pack", help="pack a story folder into one game archive (.pak)")
+    pack_cmd = sub.add_parser("pack", help="pack a story folder into a game folder of archives (.pak)")
     pack_cmd.add_argument("folder", help="a story folder with story.vnproj and assets/")
-    pack_cmd.add_argument("archive", help="the .pak file to write")
-    unpack_cmd = sub.add_parser("unpack", help="unpack a game archive (.pak) into a story folder")
-    unpack_cmd.add_argument("archive", help="the .pak file to read")
+    pack_cmd.add_argument("game_folder", help="the folder to write the .pak archives into")
+    unpack_cmd = sub.add_parser("unpack", help="unpack game archives into a story folder")
+    unpack_cmd.add_argument("source", help="a game folder of .pak archives, or one .pak file")
     unpack_cmd.add_argument("folder", help="the folder to write, which opens in the editor")
     args = parser.parse_args(argv)
 
     if args.command in ("pack", "unpack"):
-        from .pak import PakError, pack, unpack
+        from .pak import PakError, pack_folder, unpack
 
         try:
             if args.command == "pack":
-                print(f"Packed into {pack(args.folder, args.archive)}")
+                written = pack_folder(args.folder, args.game_folder)
+                print("Packed: " + ", ".join(path.name for path in written))
             else:
-                print(f"Unpacked into {unpack(args.archive, args.folder)}")
+                print(f"Unpacked into {unpack(args.source, args.folder)}")
         except PakError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1

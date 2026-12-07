@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Callable
 
 from .model import Project
-from .pak import PROJECT_FILE, pack
+from .pak import PROJECT_FILE, pack_folder
 
 PACKAGE = Path(__file__).resolve().parent  # the vnmaker package itself
 
@@ -37,7 +37,7 @@ from pathlib import Path
 from vnmaker.pak import run_packed
 
 GAME = Path(sys.executable).resolve().parent / "game"
-raise SystemExit(run_packed(GAME / "game.pak"))
+raise SystemExit(run_packed(GAME))
 '''
 
 
@@ -149,8 +149,8 @@ def export_game(project: Project, zip_path: str | Path,
             else:
                 log(f"The game icon {project.icon} is missing, so the program uses the default icon.")
 
-        log("Packing the story and its files into one archive")
-        pack(stage, game / "game.pak")
+        log("Packing the story and its files into archives")
+        pack_folder(stage, game)
 
         launcher = work / "launch.py"
         launcher.write_text(LAUNCHER, encoding="utf-8")

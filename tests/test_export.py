@@ -54,7 +54,8 @@ def test_the_zip_opens_to_the_renpy_style_folder(story, tmp_path):
     names = set(zipfile.ZipFile(zip_path).namelist())
     assert GAME + "Rainy_Station.exe" in names        # the program, next to the game folder
     assert not any("_internal" in n for n in names), "no loose library folder beside the exe"
-    assert GAME + "game/game.pak" in names            # the story, pictures and sounds in one archive
+    assert GAME + "game/script.pak" in names          # the story, in its own archive
+    assert GAME + "game/visual.pak" in names          # pictures in another
     assert not any(n.startswith(GAME + "game/assets") for n in names), "no loose pictures or sounds"
     assert not any(n.endswith("story.vnproj") for n in names), "the story is inside the archive"
     assert not any(n.startswith(GAME + "code/") for n in names), "no loose code folder"
@@ -68,7 +69,7 @@ def test_the_launcher_is_only_the_player_not_the_editor(story, tmp_path):
     text = fake_build.launchers[-1]
     compile(text, "launch.py", "exec")                 # valid Python
     assert "from vnmaker.pak import run_packed" in text
-    assert 'run_packed(GAME / "game.pak")' in text
+    assert "run_packed(GAME)" in text
     assert "vnmaker.editor" not in text
     assert 'Path(sys.executable).resolve().parent / "game"' in text  # the game folder beside the exe
 
@@ -82,7 +83,7 @@ def test_export_does_not_move_or_change_the_open_story(story, tmp_path):
 def test_the_exported_story_loads_and_matches_the_editor(story, tmp_path):
     zip_path = export_game(story.project, tmp_path / "Rainy.zip", build=fake_build)
     game = unzip(zip_path, tmp_path / "unzipped") / "game"
-    unpacked = unpack(game / "game.pak", tmp_path / "unpacked")
+    unpacked = unpack(game, tmp_path / "unpacked")
     loaded = Project.load(unpacked / "story.vnproj")
     assert loaded.title == story.project.title
     assert sorted(loaded.scenes) == sorted(story.project.scenes)
@@ -115,7 +116,7 @@ def test_a_program_is_built_into_the_game_folder(story, tmp_path):
     exe = GAME + ("Rainy_Station.exe" if os.name == "nt" else "Rainy_Station")
     assert exe in names
     assert not any(n.startswith(GAME + "_internal/") for n in names)
-    assert GAME + "game/game.pak" in names
+    assert GAME + "game/script.pak" in names
 
 
 def test_the_editor_has_the_export_entry(story):

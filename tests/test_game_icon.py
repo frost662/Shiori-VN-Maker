@@ -77,11 +77,10 @@ def test_export_passes_the_icon_to_the_program_build(doc, tmp_path):
     import zipfile
     from vnmaker.pak import unpack
     names = zipfile.ZipFile(zip_path).namelist()
-    assert "Rainy_Station/game/game.pak" in names
-    # the player window uses this copy, which is packed inside the archive
-    archive = tmp_path / "zipped" / "Rainy_Station" / "game" / "game.pak"
-    zipfile.ZipFile(zip_path).extract("Rainy_Station/game/game.pak", tmp_path / "zipped")
-    unpacked = unpack(archive, tmp_path / "unpacked")
+    assert "Rainy_Station/game/visual.pak" in names
+    # the player window uses this copy, which is packed inside the pictures archive
+    zipfile.ZipFile(zip_path).extractall(tmp_path / "zipped")
+    unpacked = unpack(tmp_path / "zipped" / "Rainy_Station" / "game", tmp_path / "unpacked")
     assert (unpacked / doc.project.icon).is_file()
 
 
