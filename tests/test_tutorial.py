@@ -19,9 +19,9 @@ def test_every_step_type_is_explained():
         str(block[1]) for section in SECTIONS for block in section["blocks"] if block[0] == "h"
     )
     for step_type in ("Dialogue", "Background", "Show character", "Hide character", "Choice",
-                      "Change variable", "If", "Jump to scene", "Music", "Sound effect", "The End"):
+                      "Change variable", "If", "Jump to scene", "Music", "Sound effect", "Voice", "The End"):
         assert step_type in text, step_type
-    assert set(BLOCK_FIELDS) <= {"bg", "show", "hide", "say", "choice", "set", "if", "jump", "music", "sfx", "end"}
+    assert set(BLOCK_FIELDS) <= {"bg", "show", "hide", "say", "choice", "set", "if", "jump", "music", "sfx", "voice", "end"}
 
 
 def test_markdown_has_every_section_and_no_broken_tables():

@@ -24,6 +24,7 @@ BLOCK_ICON = {
     "jump": "jump",
     "music": "music",
     "sfx": "bolt",
+    "voice": "mic",
     "end": "flag",
 }
 
@@ -214,6 +215,13 @@ def d_music(p, c):
     _fill(p, c)
     p.drawEllipse(QRectF(5.5, 14.5, 5, 5))
     p.drawEllipse(QRectF(13.5, 12.5, 5, 5))
+
+
+def d_mic(p, c):
+    _poly(p, (9, 3.5), (15, 3.5), (15, 13), (9, 13))
+    _line(p, 12, 13, 12, 19)
+    _line(p, 8, 19.5, 16, 19.5)
+    _path(p, lambda path: (path.moveTo(6.5, 13), path.arcTo(QRectF(6.5, 8, 11, 10), 180, 180)))
 
 
 def d_bolt(p, c):

@@ -66,20 +66,22 @@ def _entries(folder: Path) -> list[str]:
 
 def split_by_kind(project: Project, names: list[str]) -> dict[str, list[str]]:
     """Which archive each file goes in. A file's kind comes from how the story uses it:
-    music and sound steps decide bgm and se, pictures go to visual, fonts to system, and
-    anything in assets/voice/ goes to voice."""
-    music, sfx = set(), set()
+    music, sound and voice steps decide bgm, se and voice, pictures go to visual, fonts to system,
+    and anything in assets/voice/ goes to voice."""
+    music, sfx, voice = set(), set(), set()
     for scene in project.scenes.values():
         for block in scene.blocks:
             if block.type == "music":
                 music.add(block.get("file", ""))
             elif block.type == "sfx":
                 sfx.add(block.get("file", ""))
+            elif block.type == "voice":
+                voice.add(block.get("file", ""))
     groups: dict[str, list[str]] = {kind: [] for kind in ARCHIVE_ORDER}
     for name in names:
         if name == PROJECT_FILE:
             kind = "script"
-        elif name.startswith(VOICE_FOLDER):
+        elif name.startswith(VOICE_FOLDER) or name in voice:
             kind = "voice"
         elif name in music:
             kind = "bgm"

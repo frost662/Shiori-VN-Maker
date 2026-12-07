@@ -30,13 +30,14 @@ TYPE_LABELS = {
     "jump": "Jump to scene",
     "music": "Music",
     "sfx": "Sound effect",
+    "voice": "Voice",
     "end": "The End",
 }
 CATEGORY_COLORS = CATEGORY
 ADD_MENU_GROUPS = [
     ["say", "choice"],
     ["show", "hide", "bg"],
-    ["music", "sfx"],
+    ["music", "sfx", "voice"],
     ["set", "if", "jump", "end"],
 ]
 SET_VERBS = {"=": "set to", "+": "increase by", "-": "decrease by"}
@@ -94,6 +95,9 @@ def describe(project: Project, block: Block) -> str:
     if t == "sfx":
         file = block.get("file", "")
         return f"Sound: {Path(file).name}" if file else "Sound effect (none chosen)"
+    if t == "voice":
+        file = block.get("file", "")
+        return f"Voice: {Path(file).name}" if file else "Voice clip (none chosen)"
     return "The End"
 
 
@@ -119,7 +123,7 @@ def describe_parts(project: Project, block: Block) -> tuple[str, str]:
         c = project.characters.get(block.get("char", ""))
         return label, c.name if c else "(missing character)"
     text = describe(project, block)
-    if t in ("bg", "music", "sfx") and ": " in text:
+    if t in ("bg", "music", "sfx", "voice") and ": " in text:
         return label, text.split(": ", 1)[1]
     if t == "jump":
         return label, text.replace("Jump to ", "", 1)

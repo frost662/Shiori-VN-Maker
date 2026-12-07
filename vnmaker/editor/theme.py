@@ -45,6 +45,7 @@ CATEGORY = {
     "jump": "#818cf8",
     "music": "#f472b6",
     "sfx": "#fb7185",
+    "voice": "#38bdf8",
     "end": "#94a3b8",
 }
 

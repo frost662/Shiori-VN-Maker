@@ -361,6 +361,11 @@ SECTIONS: list[dict[str, Any]] = [
             ("list", [("Track", "A sound from the Files panel. It keeps playing, looping, until another Music step changes it.")]),
             ("h", "Sound effect (sfx)"),
             ("list", [("Sound", "A short sound played once when the step is reached.")]),
+            ("h", "Voice"),
+            ("list", [("Clip", "A voice recording from the Files panel. It plays once when the step is reached, and a new "
+                               "voice clip cuts off the one before it. Put it just before the dialogue it belongs to. "
+                               "Voice is not heard while the player is skipping. Voice clips are packed into voice.pak "
+                               "when the game is exported.")]),
             ("h", "The End (end)"),
             ("p", "Ends the story. The player sees The End, then the title screen."),
         ],
@@ -639,7 +644,7 @@ SECTIONS: list[dict[str, Any]] = [
                        "config_style), the title screen (title_screen) and the story map positions (graph)."),
             ]),
             ("h", "The step types in the file"),
-            ("p", "bg, show, hide, say, choice, set, if, jump, music, sfx and end. Each has the fields shown in the step types "
+            ("p", "bg, show, hide, say, choice, set, if, jump, music, sfx, voice and end. Each has the fields shown in the step types "
                   "section, using the same names."),
         ],
     },

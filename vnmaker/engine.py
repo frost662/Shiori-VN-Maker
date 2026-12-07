@@ -173,6 +173,7 @@ class StoryEngine:
         self.state = State()
         self.current: Event | None = None
         self._sfx: list[str] = []
+        self._voice: list[str] = []
         self.reset()
 
     # -- convenience accessors ------------------------------------------------
@@ -188,6 +189,11 @@ class StoryEngine:
         out, self._sfx = self._sfx, []
         return out
 
+    def drain_voice(self) -> list[str]:
+        """Voice clips reached since the last call, in order. The player plays them."""
+        out, self._voice = self._voice, []
+        return out
+
     # -- control ----------------------------------------------------------------
     def reset(self) -> None:
         self.state = State(
@@ -196,6 +202,7 @@ class StoryEngine:
         )
         self.current = None
         self._sfx = []
+        self._voice = []
 
     def start(self) -> Event:
         self.reset()
@@ -341,6 +348,9 @@ class StoryEngine:
         elif t == "sfx":
             if block.get("file"):
                 self._sfx.append(block.get("file"))
+        elif t == "voice":
+            if block.get("file"):
+                self._voice.append(block.get("file"))
         elif t == "end":
             return EndEvent()
         return None
@@ -372,12 +382,13 @@ class StoryEngine:
         so half-finished scenes still preview. The engine's real state is untouched.
         """
         scene = self.project.scenes.get(scene_id)
-        saved = (self.state, self.current, self._sfx)
+        saved = (self.state, self.current, self._sfx, self._voice)
         self.state = State(
             scene=scene_id,
             variables={k: coerce(v) for k, v in self.project.variables.items()},
         )
         self._sfx = []
+        self._voice = []
         try:
             if scene is not None:
                 for block in scene.blocks[: upto + 1]:
@@ -389,7 +400,7 @@ class StoryEngine:
                         pass
             return self.state
         finally:
-            self.state, self.current, self._sfx = saved
+            self.state, self.current, self._sfx, self._voice = saved
 
     # -- saving ------------------------------------------------------------------
     def snapshot(self) -> dict[str, Any]:
@@ -426,5 +437,6 @@ class StoryEngine:
             backlog=[tuple(item) for item in snap["backlog"]],
         )
         self._sfx = []
+        self._voice = []
         self.current = event_from_dict(snap["event"])
         return self.current

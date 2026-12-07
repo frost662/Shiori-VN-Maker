@@ -242,6 +242,12 @@ class BlockInspector(QScrollArea):
         form.addRow("Sound", self._asset_row("audio", block.get("file", ""), lambda v: self._set_structural(file=v),
                                              allow_none=True))
 
+    def _build_voice(self, block, form, layout) -> None:
+        form.addRow("Voice clip", self._asset_row("audio", block.get("file", ""),
+                                                  lambda v: self._set_structural(file=v), allow_none=True))
+        layout.addWidget(self._note("Plays once when the step is reached. A new voice clip cuts off the one "
+                                    "before it. Voice is not heard while the player is skipping."))
+
     def _build_end(self, block, form, layout) -> None:
         layout.addWidget(self._note("The story ends here and the player returns to the title screen."))
 

@@ -100,6 +100,7 @@ class Audio:
         self.enabled = HAVE_AUDIO
         self.sound = 0.8  # sound effects volume, 0 to 1 (set from the config screen)
         self._sfx: list = []
+        self._voice_fx = None  # the voice clip playing now, if any
         if self.enabled:
             try:
                 self._out = QAudioOutput()
@@ -132,6 +133,24 @@ class Audio:
                 self._player.play()
         except Exception:
             self.enabled = False
+
+    def play_voice(self, rel: str) -> None:
+        """Play one voice clip. A new clip cuts off the one playing before it."""
+        if not self.enabled:
+            return
+        try:
+            if self._voice_fx is not None:
+                self._voice_fx.stop()
+            path = self.project.asset_path(rel)
+            if not path.is_file():
+                return
+            clip = QSoundEffect()
+            clip.setSource(QUrl.fromLocalFile(str(path)))
+            clip.setVolume(self.sound)
+            clip.play()
+            self._voice_fx = clip
+        except Exception:
+            pass
 
     def play_sfx(self, rel: str) -> None:
         if not self.enabled:
@@ -372,6 +391,9 @@ class VNPlayer(QWidget):
         self.audio.set_music(state.music)
         for sfx in self.engine.drain_sfx():
             self.audio.play_sfx(sfx)
+        for clip in self.engine.drain_voice():
+            if not (self.skip or self._skip_hold):  # voice is not heard while skipping
+                self.audio.play_voice(clip)
         if isinstance(event, ChoiceEvent):
             self._skip_at_choice = (self.skip or self._skip_hold) and bool(self.prefs.get("resume_skip", True))
             self.skip = False

@@ -32,6 +32,7 @@ BLOCK_FIELDS: dict[str, dict[str, Any]] = {
     "jump": {"goto": ""},
     "music": {"file": ""},
     "sfx": {"file": ""},
+    "voice": {"file": ""},
     "end": {},
 }
 
@@ -357,7 +358,7 @@ def validate(project: Project, check_assets: bool = True) -> list[Problem]:
                 check_goto(sid, i, block.get("goto", ""))
             elif t == "jump":
                 check_goto(sid, i, block.get("goto", ""))
-            elif t in ("music", "sfx"):
+            elif t in ("music", "sfx", "voice"):
                 check_file(sid, i, block.get("file", ""), t.capitalize())
 
     # Scenes nobody can reach.

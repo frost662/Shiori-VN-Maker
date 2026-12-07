@@ -210,7 +210,7 @@ class Document(QObject):
         for scene in self.project.scenes.values():
             for i, b in enumerate(scene.blocks):
                 if (b.type == "bg" and b.get("image") == rel) or (
-                    b.type in ("music", "sfx") and b.get("file") == rel
+                    b.type in ("music", "sfx", "voice") and b.get("file") == rel
                 ):
                     used.append(f"scene '{scene.name}', step {i + 1}")
         return used
