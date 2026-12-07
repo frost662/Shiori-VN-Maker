@@ -202,12 +202,18 @@ class Renderer:
         p.save()
         p.setOpacity(alpha)
         if entry.flip:
-            mid = rect.center().x()
+            mid = round(rect.center().x())
             p.translate(mid, 0)
             p.scale(-1, 1)
             p.translate(-mid, 0)
         if pix is not None:
-            p.drawPixmap(rect, pix, QRectF(pix.rect()))
+            unscaled = abs(rect.width() - pix.width()) < 0.5 and abs(rect.height() - pix.height()) < 0.5
+            if unscaled:
+                # whole-pixel placement: a fractional position makes Qt resample and blur the picture
+                p.drawPixmap(round(rect.x()), round(rect.y()), pix)
+            else:
+                p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+                p.drawPixmap(rect, pix, QRectF(pix.rect()))
         else:  # placeholder so a missing image is obvious but never fatal
             color = QColor(char.color if char else "#888888")
             path = QPainterPath()

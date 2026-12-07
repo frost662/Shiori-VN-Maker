@@ -301,3 +301,25 @@ def test_a_big_sprite_is_shown_at_the_window_size_not_full_size(story, qapp, tmp
     pix = r.sprite_pix("big.png", None)
     assert pix.height() <= round(720 * 0.92) + 1
     assert pix.width() <= round(1280 * 0.42) + 1
+
+
+def test_an_unscaled_sprite_is_drawn_sharp_at_a_fractional_position(story, qapp):
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QColor, QImage, QPainter
+
+    from vnmaker.engine import StageEntry
+
+    project, rel, _folder = story
+    r = Renderer(project)
+    pix = r.sprite_pix(rel, None)
+    canvas = QImage(1280, 720, QImage.Format.Format_ARGB32)
+    canvas.fill(QColor(0, 0, 0))
+    painter = QPainter(canvas)
+    entry = StageEntry("face", 0.3333, 0.0, 1.0, False, None)
+    r.paint_sprite(painter, "ema", entry, 1.0)
+    painter.end()
+    rect = r.sprite_rect("ema", entry)
+    x, y = round(rect.x()) + pix.width() // 2, round(rect.y()) + pix.height() // 2
+    expected = pix.toImage().pixelColor(pix.width() // 2, pix.height() // 2)
+    got = canvas.pixelColor(x, y)
+    assert got == expected
