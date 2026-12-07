@@ -81,8 +81,18 @@ The game you make can be played without the editor:
 3. Send the zip to anyone. They unzip it and double-click the game's .exe file.
 
 The zip opens to one folder. It holds the game's .exe, which is the whole
-program in one file, and a game folder with the story and every picture and
-sound. The player does not need Python or the editor.
+program in one file, and a game folder holding game.pak. That one file is the
+story with every picture and sound packed inside it. The player does not need
+Python or the editor.
+
+TRANSLATING A GAME
+game.pak is not encrypted, so a translator can work on it:
+1. Open a command window in the Shiori VN Maker folder.
+2. Unpack, for example: python -m vnmaker unpack "C:\Games\Rainy\game\game.pak" "my translation"
+   The folder it makes is a normal story. Open its story.vnproj in the editor,
+   or edit the text in story.vnproj with any text editor.
+3. Pack it again, for example: python -m vnmaker pack "my translation" "C:\Games\Rainy\game\game.pak"
+   Then export or send the new game.pak.
 
 Export needs PyInstaller, which the setup installs. If the editor says it is
 missing, double-click _setup.bat and try again.
@@ -146,7 +156,7 @@ Antivirus quarantines the game's .exe
   the game's folder in your antivirus settings.
 
 The game takes a few seconds to open
-  The exe unpacks its parts when it starts. Wait a moment.
+  The exe unpacks the story archive when it starts. Wait a moment.
 
 Export says PyInstaller is not installed
   Double-click _setup.bat, wait for it to finish, then export again.

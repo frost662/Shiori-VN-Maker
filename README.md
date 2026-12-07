@@ -4,7 +4,7 @@ A visual novel maker and player written entirely in Python. No browser, no web U
 and no coding needed to make a story: you build it with drag and drop.
 
 **Version 0.1.1.** The engine, player, drag-and-drop editor, story map, game buttons, config screen,
-title screen, gallery, save and load screens, game icon, and export to a Windows game (`.exe` in a zip)
+title screen, gallery, save and load screens, game icon, and export to a Windows game (`.exe` in a zip, with the story and assets packed in one `game.pak` archive that translators can unpack and repack)
 are all in place.
 
 ## Download

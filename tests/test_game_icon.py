@@ -75,8 +75,14 @@ def test_export_passes_the_icon_to_the_program_build(doc, tmp_path):
     assert seen["icon"].suffix == ".ico"
     assert seen["bytes"][:4] == b"\x00\x00\x01\x00"     # Windows icon header
     import zipfile
+    from vnmaker.pak import unpack
     names = zipfile.ZipFile(zip_path).namelist()
-    assert "Rainy_Station/game/" + doc.project.icon in names   # the player window uses this copy
+    assert "Rainy_Station/game/game.pak" in names
+    # the player window uses this copy, which is packed inside the archive
+    archive = tmp_path / "zipped" / "Rainy_Station" / "game" / "game.pak"
+    zipfile.ZipFile(zip_path).extract("Rainy_Station/game/game.pak", tmp_path / "zipped")
+    unpacked = unpack(archive, tmp_path / "unpacked")
+    assert (unpacked / doc.project.icon).is_file()
 
 
 def test_export_without_an_icon_builds_with_the_default(doc, tmp_path):

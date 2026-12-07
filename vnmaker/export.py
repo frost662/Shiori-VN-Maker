@@ -24,7 +24,8 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
-from .model import PROJECT_EXT, Project
+from .model import Project
+from .pak import PROJECT_FILE, pack
 
 PACKAGE = Path(__file__).resolve().parent  # the vnmaker package itself
 
@@ -33,10 +34,10 @@ LAUNCHER = '''"""Starts the game. The game folder sits next to the exe."""
 import sys
 from pathlib import Path
 
-from vnmaker.player import run
+from vnmaker.pak import run_packed
 
 GAME = Path(sys.executable).resolve().parent / "game"
-raise SystemExit(run(GAME / "story.vnproj"))
+raise SystemExit(run_packed(GAME / "game.pak"))
 '''
 
 
@@ -123,28 +124,33 @@ def export_game(project: Project, zip_path: str | Path,
         folder = work / name  # the folder the player receives
         game = folder / "game"
         game.mkdir(parents=True)
+        stage = work / "stage"  # the story as the game reads it: its project file and assets
+        stage.mkdir()
 
         log("Writing the story file")
         # from the project's data, so the open story is not moved or changed by the export
-        (game / f"story{PROJECT_EXT}").write_text(
+        (stage / PROJECT_FILE).write_text(
             json.dumps(project.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
 
         log("Copying pictures and sounds")
         assets = project.root / "assets"
         if assets.is_dir():
-            shutil.copytree(assets, game / "assets")
+            shutil.copytree(assets, stage / "assets")
         else:
-            (game / "assets").mkdir()
+            (stage / "assets").mkdir()
 
         icon = None
         if project.icon:
-            picture = game / project.icon
+            picture = stage / project.icon
             if picture.is_file():
                 log("Making the program's icon")
                 icon = work / "icon.ico"
                 make_icon(picture, icon)
             else:
                 log(f"The game icon {project.icon} is missing, so the program uses the default icon.")
+
+        log("Packing the story and its files into one archive")
+        pack(stage, game / "game.pak")
 
         launcher = work / "launch.py"
         launcher.write_text(LAUNCHER, encoding="utf-8")

@@ -16,7 +16,26 @@ def main(argv: list[str] | None = None) -> int:
     play.add_argument("project", help="path to a .vnproj file")
     check = sub.add_parser("check", help="look for mistakes in a story")
     check.add_argument("project", help="path to a .vnproj file")
+    pack_cmd = sub.add_parser("pack", help="pack a story folder into one game archive (.pak)")
+    pack_cmd.add_argument("folder", help="a story folder with story.vnproj and assets/")
+    pack_cmd.add_argument("archive", help="the .pak file to write")
+    unpack_cmd = sub.add_parser("unpack", help="unpack a game archive (.pak) into a story folder")
+    unpack_cmd.add_argument("archive", help="the .pak file to read")
+    unpack_cmd.add_argument("folder", help="the folder to write, which opens in the editor")
     args = parser.parse_args(argv)
+
+    if args.command in ("pack", "unpack"):
+        from .pak import PakError, pack, unpack
+
+        try:
+            if args.command == "pack":
+                print(f"Packed into {pack(args.folder, args.archive)}")
+            else:
+                print(f"Unpacked into {unpack(args.archive, args.folder)}")
+        except PakError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        return 0
 
     if args.command == "edit":
         from .editor.window import run_editor
