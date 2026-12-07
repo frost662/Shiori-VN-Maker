@@ -170,10 +170,11 @@ class Document(QObject):
         base = self.project.root / "assets"
         if not base.is_dir():
             return []
+        layered = base / "layered"  # pieces of .psd character sprites belong to their character, not to Files
         found = [
             p.relative_to(self.project.root).as_posix()
             for p in base.rglob("*")
-            if p.is_file() and p.suffix.lower() in exts
+            if p.is_file() and p.suffix.lower() in exts and layered not in p.parents
         ]
         return sorted(found, key=str.lower)
 

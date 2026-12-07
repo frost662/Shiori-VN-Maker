@@ -347,3 +347,17 @@ def test_size_goes_up_to_350_percent(story, qapp):
     assert size.maximum() == 350
     size.setValue(350)
     assert project.scenes["start"].blocks[0].get("scale") == 350
+
+
+def test_layer_pictures_do_not_show_up_in_the_files_list(story, tmp_path):
+    from vnmaker.editor.document import Document
+
+    project, _rel, _folder = story
+    project.root.mkdir(parents=True, exist_ok=True)
+    picture = project.root / "assets" / "backgrounds" / "room.png"
+    picture.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGBA", (4, 4), (0, 0, 0, 255)).save(picture)
+    doc = Document(project, project.root / "story.vnproj")
+    files = doc.list_assets("image")
+    assert "assets/backgrounds/room.png" in files
+    assert not [f for f in files if "/layered/" in f]
