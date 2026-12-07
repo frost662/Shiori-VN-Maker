@@ -37,6 +37,9 @@ BLEND_NAMES = {
 }
 
 
+PREVIEW_SIZE = 1024  # longest side of the preview picture, in pixels
+
+
 @dataclass
 class ImportResult:
     manifest: Path
@@ -160,7 +163,9 @@ def import_psd(source: Path, folder: Path) -> ImportResult:
     if builder.files == 0 and not any(node.kind != "layer" for node in nodes):
         raise ProjectError(f"{Path(source).name} has no picture layers to use")
     sheet = Sheet(int(psd.width), int(psd.height), nodes, builder.skipped)
-    compose(sheet, folder, None).save(str(folder / PREVIEW))
+    # the preview only shows the picture as a thumbnail, so it is kept small
+    scale = min(1.0, PREVIEW_SIZE / max(1, sheet.width, sheet.height))
+    compose(sheet, folder, None, scale).save(str(folder / PREVIEW))
     manifest = folder / MANIFEST
     save_sheet(manifest, sheet)
     return ImportResult(manifest, builder.skipped)

@@ -261,3 +261,43 @@ def test_the_thumbnail_of_a_layered_sprite_is_its_preview(story, qapp):
     project, rel, _folder = story
     doc = Document(project, project.root / "story.vnproj")
     assert not thumbnail(doc, rel).isNull()
+
+
+def test_shrinking_keeps_fine_detail_instead_of_aliasing(qapp):
+    from PySide6.QtGui import QColor, QImage
+
+    from vnmaker.compose import smooth_scale
+
+    fine = QImage(800, 600, QImage.Format.Format_ARGB32)
+    for y in range(600):
+        for x in range(800):
+            fine.setPixelColor(x, y, QColor(0, 0, 0) if (x + y) % 2 else QColor(255, 255, 255))
+    small = smooth_scale(fine, 100, 75)
+    assert (small.width(), small.height()) == (100, 75)
+    assert all(abs(small.pixelColor(x, y).red() - 128) <= 40 for x in range(10, 90) for y in range(10, 65))
+
+
+def test_a_scaled_composite_puts_layers_at_scaled_positions(story, qapp):
+    project, rel, folder = story
+    sheet = layered.load_sheet(project.root / rel)
+    small = compose(sheet, folder, None, scale=0.5)
+    assert (small.width(), small.height()) == (20, 15)
+    eyes = sheet.nodes[1].children[0]  # open eyes sit at (5, 5), 10x10
+    assert small.pixelColor(round(eyes.x * 0.5) + 1, round(eyes.y * 0.5) + 1).blue() == 255
+
+
+def test_a_big_sprite_is_shown_at_the_window_size_not_full_size(story, qapp, tmp_path):
+    from PySide6.QtGui import QColor, QImage
+
+    project, rel, folder = story
+    project.width, project.height = 1280, 720
+    # swap in a big 8K-style picture that is shown through a plain-sprite path
+    big = QImage(7680, 4320, QImage.Format.Format_ARGB32)
+    big.fill(QColor(200, 80, 80, 255))
+    big.save(str(tmp_path / "big.png"))
+    project.characters["ema"].sprites["big"] = "big.png"
+    project.root = tmp_path
+    r = Renderer(project)
+    pix = r.sprite_pix("big.png", None)
+    assert pix.height() <= round(720 * 0.92) + 1
+    assert pix.width() <= round(1280 * 0.42) + 1

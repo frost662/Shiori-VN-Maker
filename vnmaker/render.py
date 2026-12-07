@@ -22,6 +22,7 @@ from PySide6.QtGui import (
 
 from . import layers as layered
 from .compose import compose as compose_sheet
+from .compose import smooth_scale
 from .engine import ChoiceEvent, SayEvent
 from .model import POSITIONS, Project
 from .textbox import clean_textbox
@@ -74,10 +75,11 @@ class Renderer:
         if pix is None:
             return None
         if rel not in self._bg_cache:
-            scaled = pix.scaled(self.W, self.H, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            cover = max(self.W / pix.width(), self.H / pix.height())  # fill the screen, keep the shape
+            scaled = smooth_scale(pix.toImage(), round(pix.width() * cover), round(pix.height() * cover))
             x = (scaled.width() - self.W) // 2
             y = (scaled.height() - self.H) // 2
-            self._bg_cache[rel] = scaled.copy(x, y, self.W, self.H)
+            self._bg_cache[rel] = QPixmap.fromImage(scaled.copy(x, y, self.W, self.H))
         return self._bg_cache[rel]
 
     def sheet(self, rel: str) -> layered.Sheet | None:
@@ -90,8 +92,12 @@ class Renderer:
                 self._sheet_cache[rel] = None
         return self._sheet_cache[rel]
 
+    def fit(self, width: int, height: int) -> float:
+        """How much a picture of this size is shrunk (or grown) to fit the stage."""
+        return min(self.H * 0.92 / height, self.W * 0.42 / width)
+
     def sprite_pix(self, rel: str, overrides: dict[str, bool] | None = None) -> QPixmap | None:
-        """The picture for a sprite, scaled to fit the stage.
+        """The picture for a sprite, sized to fit the stage.
 
         ``rel`` is a picture, or a layer manifest; for a manifest ``overrides`` says which
         layers are on (name -> bool). Missing layers fall back to their default.
@@ -100,28 +106,22 @@ class Renderer:
             sheet = self.sheet(rel)
             if sheet is None:
                 return None
+            ratio = self.fit(sheet.width, sheet.height)
             shown = frozenset(k for k, v in layered.effective(sheet, overrides).items() if v)
-            key: object = (rel, shown)
-            base = None if key in self._sprite_cache else self._compose(rel, sheet, overrides)
-        else:
-            key = rel
-            base = self.pix(rel)
-            if base is None:
-                return None
+            key: object = (rel, shown, round(ratio, 4))
+            if key not in self._sprite_cache:  # drawn at the size it is shown, never at full PSD size
+                folder = self.project.asset_path(rel).parent
+                self._sprite_cache[key] = QPixmap.fromImage(compose_sheet(sheet, folder, overrides, ratio))
+            return self._sprite_cache[key]
+        base = self.pix(rel)
+        if base is None:
+            return None
+        ratio = self.fit(base.width(), base.height())
+        key = (rel, round(ratio, 4))
         if key not in self._sprite_cache:
-            ratio = min(self.H * 0.92 / base.height(), self.W * 0.42 / base.width())
-            self._sprite_cache[key] = base.scaled(
-                max(1, int(base.width() * ratio)),
-                max(1, int(base.height() * ratio)),
-                Qt.IgnoreAspectRatio,
-                Qt.SmoothTransformation,
-            )
+            fitted = smooth_scale(base.toImage(), round(base.width() * ratio), round(base.height() * ratio))
+            self._sprite_cache[key] = QPixmap.fromImage(fitted)
         return self._sprite_cache[key]
-
-    def _compose(self, rel: str, sheet: layered.Sheet, overrides: dict[str, bool] | None) -> QPixmap:
-        """Draw the sprite with its chosen layers on (see vnmaker/compose.py)."""
-        folder = self.project.asset_path(rel).parent
-        return QPixmap.fromImage(compose_sheet(sheet, folder, overrides))
 
     def wrap(self, text: str, width: int, font: QFont | None = None) -> list[str]:
         font = font or self.text_font

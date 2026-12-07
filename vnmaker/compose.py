@@ -37,6 +37,20 @@ BLEND_MODES = {
 }
 
 
+def smooth_scale(image: QImage, width: int, height: int) -> QImage:
+    """Resize with several half-size steps. One big step from an 8K picture to screen size
+    loses fine detail and looks blurry; halving first keeps it sharp."""
+    width, height = max(1, width), max(1, height)
+    result = image
+    while result.width() >= width * 2 and result.height() >= height * 2:
+        result = result.scaled(result.width() // 2, result.height() // 2,
+                               Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    if (result.width(), result.height()) != (width, height):
+        result = result.scaled(width, height, Qt.AspectRatioMode.IgnoreAspectRatio,
+                               Qt.TransformationMode.SmoothTransformation)
+    return result
+
+
 def blank(width: int, height: int) -> QImage:
     image = QImage(max(1, width), max(1, height), QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(Qt.GlobalColor.transparent)
@@ -44,11 +58,16 @@ def blank(width: int, height: int) -> QImage:
 
 
 class Composer:
-    def __init__(self, sheet: Sheet, folder: Path, on: dict[str, bool]):
+    """Draws a sheet at ``scale`` times its size. Layers are reduced once, smoothly, as they load."""
+
+    def __init__(self, sheet: Sheet, folder: Path, on: dict[str, bool], scale: float = 1.0):
         self.sheet = sheet
         self.folder = Path(folder)
         self.on = on
-        self._files: dict[str, QImage] = {}
+        self.scale = scale
+        self.width = max(1, round(sheet.width * scale))
+        self.height = max(1, round(sheet.height * scale))
+        self._files: dict[str, QImage | None] = {}
 
     # -- drawing a list of nodes -----------------------------------------------
     def draw_nodes(self, target: QImage, nodes: list[Node]) -> None:
@@ -78,12 +97,12 @@ class Composer:
             painter = QPainter(target)
             painter.setOpacity(node.opacity)
             painter.setCompositionMode(BLEND_MODES.get(node.blend, BLEND_MODES["normal"]))
-            painter.drawImage(node.x, node.y, image)
+            painter.drawImage(self.at(node.x), self.at(node.y), image)
             painter.end()
         elif node.kind == "group" and node.opacity >= 1.0 and node.blend == "normal":
             self.draw_nodes(target, node.children)  # plain group: no separate picture needed
         else:
-            part = blank(self.sheet.width, self.sheet.height)
+            part = blank(self.width, self.height)
             self.draw_content(part, node)
             self.composite(target, part, node.opacity, node.blend)
 
@@ -91,13 +110,13 @@ class Composer:
         """The base, then each clipped layer masked by the base's own alpha."""
         if not self.on.get(base.key, False):
             return
-        base_image = blank(self.sheet.width, self.sheet.height)
+        base_image = blank(self.width, self.height)
         self.draw_content(base_image, base)
         self.composite(target, base_image, base.opacity, base.blend)
         for clip in clips:
             if not self.on.get(clip.key, False) or clip.kind == "invert":
                 continue
-            part = blank(self.sheet.width, self.sheet.height)
+            part = blank(self.width, self.height)
             self.draw_content(part, clip)
             mask = QPainter(part)
             mask.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
@@ -112,7 +131,7 @@ class Composer:
             image = self.load(node.file)
             if image is not None:
                 painter = QPainter(target)
-                painter.drawImage(node.x, node.y, image)
+                painter.drawImage(self.at(node.x), self.at(node.y), image)
                 painter.end()
         elif node.kind == "group":
             self.draw_nodes(target, node.children)
@@ -128,16 +147,28 @@ class Composer:
         painter.drawImage(0, 0, part)
         painter.end()
 
+    def at(self, value: int) -> int:
+        """A position in the sheet, moved to this composer's scale."""
+        return round(value * self.scale)
+
     def load(self, file: str) -> QImage | None:
         if file not in self._files:
             image = QImage(str(self.folder / file))
-            self._files[file] = None if image.isNull() else image
+            if image.isNull():
+                self._files[file] = None
+            else:
+                if self.scale != 1.0:
+                    image = smooth_scale(image, round(image.width() * self.scale), round(image.height() * self.scale))
+                self._files[file] = image
         return self._files[file]
 
 
-def compose(sheet: Sheet, folder: Path, overrides: dict[str, bool] | None) -> QImage:
-    """The whole sprite with the chosen layers on (``overrides``: key -> on or off)."""
-    composer = Composer(sheet, folder, effective(sheet, overrides))
-    out = blank(sheet.width, sheet.height)
+def compose(sheet: Sheet, folder: Path, overrides: dict[str, bool] | None, scale: float = 1.0) -> QImage:
+    """The whole sprite with the chosen layers on (``overrides``: key -> on or off).
+
+    ``scale`` draws it smaller, which is much faster than drawing it full size and shrinking it.
+    """
+    composer = Composer(sheet, folder, effective(sheet, overrides), scale)
+    out = blank(composer.width, composer.height)
     composer.draw_nodes(out, sheet.nodes)
     return out
