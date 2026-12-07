@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QTreeWidget,
+    QTreeWidgetItem,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -208,14 +210,8 @@ class BlockInspector(QScrollArea):
                                              lambda v: self._set_structural(sprite=v, layers={})))
         sprite_rel = char.sprites.get(block.get("sprite", ""), "") if char else ""
         sheet = self.doc.sprite_sheet(sprite_rel)
-        if sheet is not None:  # a .psd expression: one tick box per layer, top layer first
-            overrides = block.get("layers") or {}
-            form.addRow("Layers", QLabel("Tick the parts to show"))
-            for layer in reversed(sheet.layers):
-                box = QCheckBox(layer.name)
-                box.setChecked(bool(overrides.get(layer.name, layer.visible)))
-                box.toggled.connect(lambda on, name=layer.name: self._toggle_layer(sheet, name, on))
-                form.addRow("", box)
+        if sheet is not None:  # a .psd expression: its layers as a tree to tick
+            form.addRow(self._layer_panel(sheet, block))
 
         pos = block.get("pos", "center")
         named = [(position_label(n).capitalize(), n) for n in POSITIONS]
@@ -239,13 +235,105 @@ class BlockInspector(QScrollArea):
                                     "the bottom of the screen, and a negative height moves it down, so a big "
                                     "size can show only the upper half of the body. Size 100% is the picture as drawn."))
 
-    def _toggle_layer(self, sheet, name: str, on: bool) -> None:
-        """Store every layer's on/off state on the step, changing only the one that was ticked."""
-        block = self.doc.project.scenes[self.scene_id].blocks[self.index]
-        current = block.get("layers") or {}
-        states = {layer.name: bool(current.get(layer.name, layer.visible)) for layer in sheet.layers}
-        states[name] = on
-        self._set(layers=states)
+    def _layer_panel(self, sheet, block) -> QWidget:
+        """A .psd sprite's layers as a tree: groups fold, tick boxes switch, search finds."""
+        from ..layers import walk
+
+        overrides = block.get("layers") or {}
+        panel = QWidget()
+        column = QVBoxLayout(panel)
+        column.setContentsMargins(0, 0, 0, 0)
+        search = QLineEdit()
+        search.setPlaceholderText("Find a layer…")
+        tree = QTreeWidget()
+        tree.setHeaderHidden(True)
+        tree.setSelectionMode(QTreeWidget.SelectionMode.NoSelection)
+        tree.setMinimumHeight(260)
+        items: dict[str, QTreeWidgetItem] = {}
+
+        def add(parent, nodes) -> None:
+            for node in nodes:
+                item = QTreeWidgetItem()
+                label = node.name
+                if node.kind == "group":
+                    label += f"   ({sum(1 for _ in walk(node.children))} layers)"
+                item.setText(0, label)
+                item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+                item.setCheckState(0, Qt.Checked if overrides.get(node.key, node.visible) else Qt.Unchecked)
+                if parent is None:
+                    tree.addTopLevelItem(item)
+                else:
+                    parent.addChild(item)
+                items[node.key] = item
+                add(item, node.children)
+
+        add(None, sheet.nodes)
+        tree.expandToDepth(0)
+
+        def store() -> None:
+            """Save every layer's switch on the step."""
+            self._set(layers={key: item.checkState(0) == Qt.Checked for key, item in items.items()})
+
+        def set_children(item, state) -> None:
+            for i in range(item.childCount()):
+                child = item.child(i)
+                child.setCheckState(0, state)
+                set_children(child, state)
+
+        def changed(item, _column) -> None:
+            # ticking a group switches all of its layers too
+            tree.blockSignals(True)
+            set_children(item, item.checkState(0))
+            tree.blockSignals(False)
+            store()
+
+        def set_all(state) -> None:
+            tree.blockSignals(True)
+            for item in items.values():
+                item.setCheckState(0, state)
+            tree.blockSignals(False)
+            store()
+
+        def reset() -> None:
+            tree.blockSignals(True)
+            for node in walk(sheet.nodes):
+                items[node.key].setCheckState(0, Qt.Checked if node.visible else Qt.Unchecked)
+            tree.blockSignals(False)
+            self._set(layers={})
+
+        def filter_tree(text: str) -> None:
+            text = text.strip().lower()
+
+            def visit(item) -> bool:
+                own = not text or text in item.text(0).lower()
+                below = False
+                for i in range(item.childCount()):
+                    below = visit(item.child(i)) or below
+                item.setHidden(not (own or below))
+                if text and below:
+                    item.setExpanded(True)
+                return own or below
+
+            for i in range(tree.topLevelItemCount()):
+                visit(tree.topLevelItem(i))
+
+        buttons = QHBoxLayout()
+        for label, action in (
+            ("All on", lambda: set_all(Qt.Checked)),
+            ("All off", lambda: set_all(Qt.Unchecked)),
+            ("Reset", reset),
+        ):
+            button = QPushButton(label)
+            button.clicked.connect(action)
+            buttons.addWidget(button)
+        search.textChanged.connect(filter_tree)
+        tree.itemChanged.connect(changed)
+        column.addWidget(search)
+        column.addLayout(buttons)
+        column.addWidget(tree)
+        column.addWidget(self._note("Layers at the top of the list are drawn on top. Ticking a group switches "
+                                    "all of its layers."))
+        return panel
 
     def _build_effect(self, block, form, layout) -> None:
         form.addRow("Character", self._combo(self._char_items(), block.get("char", ""),

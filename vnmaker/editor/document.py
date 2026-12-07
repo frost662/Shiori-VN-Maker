@@ -180,8 +180,11 @@ class Document(QObject):
         ext = Path(rel).suffix.lower()
         return "image" if ext in IMAGE_EXTS else "audio" if ext in AUDIO_EXTS else "font" if ext in FONT_EXTS_SET else ""
 
-    def import_psd(self, source: Path) -> str:
-        """Make a layered sprite from a .psd under assets/layered/ and return its manifest's path."""
+    def import_psd(self, source: Path) -> tuple[str, list[str]]:
+        """Make a layered sprite from a .psd under assets/layered/.
+
+        Returns the manifest's relative path and the names of adjustment layers that were left out.
+        """
         from ..layers import MANIFEST
         from ..psd_import import import_psd
 
@@ -194,8 +197,8 @@ class Document(QObject):
         while folder.exists():
             folder = base / f"{stem}_{n}"
             n += 1
-        import_psd(source, folder)
-        return (folder / MANIFEST).relative_to(self.project.root).as_posix()
+        result = import_psd(source, folder)
+        return (folder / MANIFEST).relative_to(self.project.root).as_posix(), result.skipped
 
     def sprite_sheet(self, rel: str):
         """The layers of a layered sprite, or None for a plain picture or a broken manifest."""

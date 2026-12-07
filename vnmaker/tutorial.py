@@ -64,7 +64,9 @@ SECTIONS: list[dict[str, Any]] = [
                 "Open the Characters panel (the person icon). Click Add, type a name, then drag a character picture "
                 "onto the Sprites box. A file named mira_smile.png becomes an expression called smile. A Photoshop "
                 "file (.psd) can also be added: every picture layer comes in, so one file can hold many expressions. "
-                "Pick the layers to show in the Show character step.",
+                "Pick the layers to show in the Show character step. Layer opacity, blend modes, clipping masks, layer "
+                "masks and invert and solid colour layers are kept. Other adjustment layers (curves, levels, "
+                "hue and saturation and so on) are left out, and the editor lists them when the file is added.",
                 "Open the Scenes panel. Select the scene the story should begin in and press Start here. Double-click "
                 "its name to rename it, for example Intro.",
                 "In the step list, click Background in the quick-add row. Pick the room picture in the Picture box "
@@ -328,9 +330,11 @@ SECTIONS: list[dict[str, Any]] = [
                               "each scene starts with an empty stage, so show them again in every scene they appear in. "
                               "Hide character removes them from the stage."),
                 ("Expression", "Which sprite of the character to show."),
-                ("Layers", "Only for a sprite made from a .psd file: one tick box per layer of the Photoshop file, top "
-                           "layer first. Tick the parts to show, for example a mouth or a pair of eyes, and untick the "
-                           "rest. Changing the Expression resets the ticks to the file's own visibility."),
+                ("Layers", "Only for a sprite made from a .psd file: the Photoshop layers as a tree. Click the arrow on a "
+                           "group to fold or open it, and type in Find a layer to search. Tick a layer to show it, or "
+                           "untick it to hide it; ticking or unticking a group switches all of its layers. All on, "
+                           "All off and Reset change every layer at once. Changing the Expression resets the ticks to "
+                           "the file's own visibility."),
                 ("Where", "Left, centre or right on the stage, or a far-left and far-right position."),
                 ("Across", "The exact left-to-right position, 0% (left edge) to 100% (right edge). Changing it moves the "
                            "character away from the named position."),

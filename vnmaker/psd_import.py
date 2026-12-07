@@ -1,55 +1,150 @@
 """Turn a Photoshop .psd into a layered sprite (see vnmaker/layers.py).
 
 Used by the editor only. Needs the ``psd-tools`` package (listed in requirements.txt).
-Every picture layer becomes its own PNG, groups are walked into and their layers
-named like "Mouth / smile". Layer order, positions and visibility are kept.
-Layer opacity and blend modes are not applied; masks and adjustment layers are skipped.
+The layer tree is kept: groups, opacity, blend modes, clipping masks and layer masks
+(baked into each layer's PNG). Invert and solid colour adjustment layers are kept too.
+Other adjustment layers (curves, levels, hue/saturation, gradients, ...) cannot be
+drawn yet, so they are left out and listed in ``ImportResult.skipped``.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
-from .layers import MANIFEST, PREVIEW, Layer, Sheet, save_sheet
+from .compose import compose
+from .layers import MANIFEST, PREVIEW, Node, Sheet, save_sheet
 from .model import ProjectError
 
-
-def walk(container, prefix: str = "", parent_on: bool = True):
-    """Yield (name, layer, on_by_default) for every layer, bottom to top, groups walked inside."""
-    for layer in container:
-        name = prefix + layer.name
-        on = parent_on and bool(layer.visible)
-        if layer.is_group():
-            yield from walk(layer, name + " / ", on)
-        else:
-            yield name, layer, on
-
-
-def _unique(name: str, taken: set[str]) -> str:
-    candidate, n = name, 2
-    while candidate in taken:
-        candidate = f"{name} ({n})"
-        n += 1
-    taken.add(candidate)
-    return candidate
+# psd-tools blend mode name -> name in vnmaker/compose.py. Anything else becomes "normal".
+BLEND_NAMES = {
+    "PASS_THROUGH": "normal",
+    "NORMAL": "normal",
+    "MULTIPLY": "multiply",
+    "SCREEN": "screen",
+    "OVERLAY": "overlay",
+    "DARKEN": "darken",
+    "LIGHTEN": "lighten",
+    "COLOR_DODGE": "color-dodge",
+    "COLOR_BURN": "color-burn",
+    "HARD_LIGHT": "hard-light",
+    "SOFT_LIGHT": "soft-light",
+    "DIFFERENCE": "difference",
+    "EXCLUSION": "exclusion",
+    "LINEAR_DODGE": "plus",
+}
 
 
-def _paint(canvas: Image.Image, img: Image.Image, left: int, top: int) -> None:
-    """Draw a layer onto the preview, clipped to the canvas (layers may hang over its edges)."""
-    sx, sy = max(0, -left), max(0, -top)
-    dx, dy = max(0, left), max(0, top)
-    w = min(img.width - sx, canvas.width - dx)
-    h = min(img.height - sy, canvas.height - dy)
-    if w <= 0 or h <= 0:
-        return
-    part = img.crop((sx, sy, sx + w, sy + h))
-    canvas.alpha_composite(part, (dx, dy))
+@dataclass
+class ImportResult:
+    manifest: Path
+    skipped: list[str] = field(default_factory=list)  # adjustment layers that were left out
 
 
-def import_psd(source: Path, folder: Path) -> Path:
-    """Write the layers of ``source`` into ``folder``. Returns the manifest path."""
+def _opacity(layer) -> float:
+    return max(0.0, min(1.0, float(getattr(layer, "opacity", 255)) / 255.0))
+
+
+def _blend(layer) -> str:
+    name = getattr(getattr(layer, "blend_mode", None), "name", "NORMAL")
+    return BLEND_NAMES.get(name, "normal")
+
+
+def _apply_mask(layer, image: Image.Image) -> Image.Image:
+    """Bake a layer mask into the layer's alpha (outside the mask, the mask's default colour)."""
+    try:
+        if not layer.has_mask():
+            return image
+        mask = layer.mask
+        if mask.disabled:
+            return image
+        mask_image = mask.topil()
+        if mask_image is None:
+            return image
+    except Exception:  # a mask this version cannot read is ignored rather than failing the import
+        return image
+    full = Image.new("L", image.size, int(getattr(mask, "background_color", 0) or 0))
+    full.paste(mask_image.convert("L"), (int(mask.left) - int(layer.left), int(mask.top) - int(layer.top)))
+    image.putalpha(ImageChops.multiply(image.getchannel("A"), full))
+    return image
+
+
+def _fill_color(layer) -> str:
+    """The colour of a solid colour fill layer as "#rrggbb", or "" when it can't be read."""
+    try:
+        desc = layer.data
+
+        def channel(key: bytes) -> int:
+            value = desc.get(key)
+            return max(0, min(255, round(float(getattr(value, "value", value)))))
+
+        return "#%02x%02x%02x" % (channel(b"Rd  "), channel(b"Grn "), channel(b"Bl  "))
+    except Exception:
+        return ""
+
+
+class _Builder:
+    def __init__(self, folder: Path):
+        self.folder = folder
+        self.taken: set[str] = set()
+        self.files = 0
+        self.skipped: list[str] = []
+
+    def unique(self, path: str) -> str:
+        candidate, n = path, 2
+        while candidate in self.taken:
+            candidate = f"{path} ({n})"
+            n += 1
+        self.taken.add(candidate)
+        return candidate
+
+    def build(self, container, prefix: str = "") -> list[Node]:
+        from psd_tools.api import adjustments as adj
+        from psd_tools.api.layers import AdjustmentLayer, FillLayer
+
+        nodes: list[Node] = []
+        for layer in container:
+            name = layer.name or "Layer"
+            key = self.unique(prefix + name)
+            common = {
+                "visible": bool(layer.visible),
+                "opacity": _opacity(layer),
+                "blend": _blend(layer),
+                "clip": bool(getattr(layer, "clipping", False)),
+            }
+            if layer.is_group():
+                children = self.build(layer, key + " / ")
+                if children:  # a group with no pictures in it has nothing to show
+                    nodes.append(Node("group", key, name, children=children, **common))
+                continue
+            if isinstance(layer, adj.Invert):
+                nodes.append(Node("invert", key, name, **common))
+                continue
+            if isinstance(layer, adj.SolidColorFill):
+                color = _fill_color(layer)
+                if color:
+                    nodes.append(Node("fill", key, name, color=color, **common))
+                else:
+                    self.skipped.append(name)
+                continue
+            if isinstance(layer, (AdjustmentLayer, FillLayer)):
+                self.skipped.append(name)
+                continue
+            image = layer.topil()
+            if image is None:  # an empty layer
+                continue
+            image = _apply_mask(layer, image.convert("RGBA"))
+            self.files += 1
+            file = f"layer_{self.files:03d}.png"
+            image.save(self.folder / file)
+            nodes.append(Node("layer", key, name, file=file, x=int(layer.left), y=int(layer.top), **common))
+        return nodes
+
+
+def import_psd(source: Path, folder: Path) -> ImportResult:
+    """Write the layers of ``source`` into ``folder``: PNGs, a preview and the manifest."""
     try:
         from psd_tools import PSDImage
     except ImportError as exc:  # pragma: no cover - depends on the environment
@@ -60,25 +155,12 @@ def import_psd(source: Path, folder: Path) -> Path:
         raise ProjectError(f"{Path(source).name} is not a readable .psd file: {exc}") from exc
 
     folder.mkdir(parents=True, exist_ok=True)
-    width, height = int(psd.width), int(psd.height)
-    canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    layers: list[Layer] = []
-    taken: set[str] = set()
-    for name, layer, on in walk(psd):
-        img = layer.topil()
-        if img is None:  # empty or adjustment layer
-            continue
-        img = img.convert("RGBA")
-        left, top = int(layer.bbox[0]), int(layer.bbox[1])
-        file = f"layer_{len(layers) + 1:03d}.png"
-        img.save(folder / file)
-        layer_name = _unique(name, taken)
-        layers.append(Layer(layer_name, file, left, top, on))
-        if on:
-            _paint(canvas, img, left, top)
-    if not layers:
+    builder = _Builder(folder)
+    nodes = builder.build(psd)
+    if builder.files == 0 and not any(node.kind != "layer" for node in nodes):
         raise ProjectError(f"{Path(source).name} has no picture layers to use")
-    canvas.save(folder / PREVIEW)
+    sheet = Sheet(int(psd.width), int(psd.height), nodes, builder.skipped)
+    compose(sheet, folder, None).save(str(folder / PREVIEW))
     manifest = folder / MANIFEST
-    save_sheet(manifest, Sheet(width, height, layers))
-    return manifest
+    save_sheet(manifest, sheet)
+    return ImportResult(manifest, builder.skipped)

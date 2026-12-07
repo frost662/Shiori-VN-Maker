@@ -21,6 +21,7 @@ from PySide6.QtGui import (
 )
 
 from . import layers as layered
+from .compose import compose as compose_sheet
 from .engine import ChoiceEvent, SayEvent
 from .model import POSITIONS, Project
 from .textbox import clean_textbox
@@ -99,9 +100,9 @@ class Renderer:
             sheet = self.sheet(rel)
             if sheet is None:
                 return None
-            on = layered.shown(sheet, overrides)
-            key: object = (rel, tuple(layer.file for layer in on))
-            base = None if key in self._sprite_cache else self._compose(rel, sheet, on)
+            shown = frozenset(k for k, v in layered.effective(sheet, overrides).items() if v)
+            key: object = (rel, shown)
+            base = None if key in self._sprite_cache else self._compose(rel, sheet, overrides)
         else:
             key = rel
             base = self.pix(rel)
@@ -117,18 +118,10 @@ class Renderer:
             )
         return self._sprite_cache[key]
 
-    def _compose(self, rel: str, sheet: layered.Sheet, on: list) -> QPixmap:
-        """Stack the layers that are on, bottom to top, on a canvas the size of the .psd."""
+    def _compose(self, rel: str, sheet: layered.Sheet, overrides: dict[str, bool] | None) -> QPixmap:
+        """Draw the sprite with its chosen layers on (see vnmaker/compose.py)."""
         folder = self.project.asset_path(rel).parent
-        image = QImage(sheet.width, sheet.height, QImage.Format_ARGB32_Premultiplied)
-        image.fill(Qt.transparent)
-        painter = QPainter(image)
-        for layer in on:
-            part = QImage(str(folder / layer.file))
-            if not part.isNull():
-                painter.drawImage(layer.x, layer.y, part)
-        painter.end()
-        return QPixmap.fromImage(image)
+        return QPixmap.fromImage(compose_sheet(sheet, folder, overrides))
 
     def wrap(self, text: str, width: int, font: QFont | None = None) -> list[str]:
         font = font or self.text_font

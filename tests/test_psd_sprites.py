@@ -1,4 +1,4 @@
-"""Layered sprites: a .psd becomes one sprite whose layers are switched on and off per Show step."""
+"""Layered sprites from .psd files: the layer tree, switches, opacity, blend modes, clipping."""
 import pytest
 
 pytest.importorskip("psd_tools")
@@ -6,87 +6,14 @@ pytest.importorskip("psd_tools")
 from PIL import Image  # noqa: E402
 from psd_tools import PSDImage  # noqa: E402
 from psd_tools.api.layers import PixelLayer  # noqa: E402
+from psd_tools.constants import BlendMode  # noqa: E402
 
 from vnmaker import layers as layered  # noqa: E402
+from vnmaker.compose import compose  # noqa: E402
 from vnmaker.engine import StageEntry, StoryEngine  # noqa: E402
 from vnmaker.model import Block, Project, ProjectError  # noqa: E402
 from vnmaker.psd_import import import_psd  # noqa: E402
 from vnmaker.render import Renderer  # noqa: E402
-
-
-def make_psd(path):
-    """40x30 PSD: red body, a 'Face' group with open eyes (on) and closed eyes (off), a hidden blush on top."""
-    psd = PSDImage.new(mode="RGBA", size=(40, 30))
-    psd.append(PixelLayer.frompil(Image.new("RGBA", (40, 30), (255, 0, 0, 255)), psd, "Body", 0, 0))
-    face = psd.create_group()
-    face.name = "Face"
-    open_eyes = PixelLayer.frompil(Image.new("RGBA", (10, 10), (0, 0, 255, 255)), face, "Eyes open", 5, 5)
-    closed_eyes = PixelLayer.frompil(Image.new("RGBA", (10, 10), (0, 255, 0, 255)), face, "Eyes closed", 5, 5)
-    closed_eyes.visible = False
-    face.append(open_eyes)
-    face.append(closed_eyes)
-    blush = PixelLayer.frompil(Image.new("RGBA", (4, 4), (255, 255, 0, 255)), psd, "Blush", 20, 20)
-    blush.visible = False
-    psd.append(blush)
-    psd.save(str(path))
-    return path
-
-
-@pytest.fixture
-def psd_file(tmp_path):
-    return make_psd(tmp_path / "ema_face.psd")
-
-
-@pytest.fixture
-def story(tmp_path, psd_file):
-    project = Project(title="Layers", width=640, height=360)
-    project.root = tmp_path / "story"
-    project.root.mkdir()
-    folder = project.root / "assets" / "layered" / "ema_face"
-    manifest = import_psd(psd_file, folder)
-    rel = manifest.relative_to(project.root).as_posix()
-    project.add_character("ema", "Ema", "#ff8899")
-    project.characters["ema"].sprites["face"] = rel
-    scene = project.add_scene("start")
-    scene.blocks = [Block.new("show", char="ema", sprite="face", pos="center")]
-    return project, rel, folder
-
-
-def test_each_picture_layer_becomes_a_png_in_stacking_order(story):
-    project, rel, folder = story
-    sheet = layered.load_sheet(project.root / rel)
-    assert (sheet.width, sheet.height) == (40, 30)
-    assert [layer.name for layer in sheet.layers] == ["Body", "Face / Eyes open", "Face / Eyes closed", "Blush"]
-    assert [layer.visible for layer in sheet.layers] == [True, True, False, False]
-    assert (sheet.layers[1].x, sheet.layers[1].y) == (5, 5)
-    for layer in sheet.layers:
-        assert (folder / layer.file).is_file()
-    assert (folder / layered.PREVIEW).is_file()
-
-
-def test_the_preview_shows_only_the_layers_that_are_on_by_default(story):
-    project, _rel, folder = story
-    preview = Image.open(folder / layered.PREVIEW).convert("RGBA")
-    assert preview.getpixel((7, 7)) == (0, 0, 255, 255)  # open eyes
-    assert preview.getpixel((22, 22)) == (255, 0, 0, 255)  # hidden blush: the body shows instead
-
-
-def test_switching_layers_changes_the_composite(qapp_story):
-    project, rel, _folder = qapp_story
-    r = Renderer(project)
-    sheet = r.sheet(rel)
-    on_default = r._compose(rel, sheet, layered.shown(sheet, None)).toImage()
-    swapped = {"Face / Eyes open": False, "Face / Eyes closed": True}
-    on_swapped = r._compose(rel, sheet, layered.shown(sheet, swapped)).toImage()
-    assert on_default.pixelColor(7, 7).blue() == 255
-    assert on_swapped.pixelColor(7, 7).green() == 255
-    blush = {"Blush": True}
-    assert r._compose(rel, sheet, layered.shown(sheet, blush)).toImage().pixelColor(22, 22).red() == 255
-
-
-@pytest.fixture
-def qapp_story(story, qapp):
-    return story
 
 
 @pytest.fixture(scope="module")
@@ -96,16 +23,167 @@ def qapp():
     return QApplication.instance() or QApplication([])
 
 
-def test_a_show_step_keeps_its_layer_switches_through_save_and_load(story):
+def solid(size, rgba):
+    return Image.new("RGBA", size, rgba)
+
+
+def make_psd(path):
+    """40x30 PSD, bottom to top:
+    Body (red), a Face group with open eyes (on) and closed eyes (off), and a hidden Blush."""
+    psd = PSDImage.new(mode="RGBA", size=(40, 30))
+    psd.append(PixelLayer.frompil(solid((40, 30), (255, 0, 0, 255)), psd, "Body", 0, 0))
+    face = psd.create_group()
+    face.name = "Face"
+    open_eyes = PixelLayer.frompil(solid((10, 10), (0, 0, 255, 255)), face, "Eyes open", 5, 5)
+    closed_eyes = PixelLayer.frompil(solid((10, 10), (0, 255, 0, 255)), face, "Eyes closed", 5, 5)
+    closed_eyes.visible = False
+    face.append(open_eyes)
+    face.append(closed_eyes)
+    blush = PixelLayer.frompil(solid((4, 4), (255, 255, 0, 255)), psd, "Blush", 20, 20)
+    blush.visible = False
+    psd.append(blush)
+    psd.save(str(path))
+    return path
+
+
+def import_to(tmp_path, psd_path, name="sprite"):
+    folder = tmp_path / "assets" / "layered" / name
+    return import_psd(psd_path, folder), folder
+
+
+@pytest.fixture
+def psd_file(tmp_path):
+    return make_psd(tmp_path / "ema_face.psd")
+
+
+@pytest.fixture
+def story(tmp_path, psd_file):
+    result, folder = import_to(tmp_path, psd_file, "ema_face")
+    project = Project(title="Layers", width=640, height=360)
+    project.root = tmp_path
+    rel = result.manifest.relative_to(tmp_path).as_posix()
+    project.add_character("ema", "Ema", "#ff8899")
+    project.characters["ema"].sprites["face"] = rel
+    scene = project.add_scene("start")
+    scene.blocks = [Block.new("show", char="ema", sprite="face", pos="center")]
+    return project, rel, folder
+
+
+def test_the_layer_tree_keeps_groups_order_and_defaults(story):
+    project, rel, folder = story
+    sheet = layered.load_sheet(project.root / rel)
+    assert (sheet.width, sheet.height) == (40, 30)
+    assert [node.key for node in sheet.nodes] == ["Body", "Face", "Blush"]
+    face = sheet.nodes[1]
+    assert face.kind == "group"
+    assert [child.key for child in face.children] == ["Face / Eyes open", "Face / Eyes closed"]
+    assert [node.visible for node in layered.walk(sheet.nodes) if node.kind == "layer"] == [True, True, False, False]
+    eyes = face.children[0]
+    assert (eyes.x, eyes.y, eyes.kind) == (5, 5, "layer")
+    assert (folder / eyes.file).is_file()
+    assert (folder / layered.PREVIEW).is_file()
+
+
+def test_a_group_that_is_off_turns_its_layers_off(story):
+    project, rel, _ = story
+    sheet = layered.load_sheet(project.root / rel)
+    on = layered.effective(sheet, {"Face": False, "Face / Eyes open": True})
+    assert on["Face"] is False
+    assert on["Face / Eyes open"] is False  # the group decides
+    on = layered.effective(sheet, {"Face / Eyes closed": True})
+    assert on["Face / Eyes closed"] is True and on["Face / Eyes open"] is True
+
+
+def test_the_preview_shows_only_the_layers_that_are_on_by_default(story):
+    _project, _rel, folder = story
+    preview = Image.open(folder / layered.PREVIEW).convert("RGBA")
+    assert preview.getpixel((7, 7)) == (0, 0, 255, 255)  # open eyes
+    assert preview.getpixel((22, 22)) == (255, 0, 0, 255)  # hidden blush: the body shows instead
+
+
+def test_switching_layers_changes_the_picture(story):
+    project, rel, folder = story
+    sheet = layered.load_sheet(project.root / rel)
+    swapped = {"Face / Eyes open": False, "Face / Eyes closed": True}
+    assert compose(sheet, folder, None).pixelColor(7, 7).blue() == 255
+    assert compose(sheet, folder, swapped).pixelColor(7, 7).green() == 255
+    assert compose(sheet, folder, {"Blush": True}).pixelColor(22, 22).red() == 255
+
+
+def make_drawing_psd(path, build):
+    psd = PSDImage.new(mode="RGBA", size=(40, 30))
+    build(psd)
+    psd.save(str(path))
+    return path
+
+
+def test_layer_opacity_is_applied(tmp_path):
+    def build(psd):
+        psd.append(PixelLayer.frompil(solid((40, 30), (0, 0, 255, 255)), psd, "Blue", 0, 0))
+        top = PixelLayer.frompil(solid((40, 30), (255, 0, 0, 255)), psd, "Red", 0, 0)
+        top.opacity = 128
+        psd.append(top)
+
+    result, folder = import_to(tmp_path, make_drawing_psd(tmp_path / "op.psd", build), "op")
+    sheet = layered.load_sheet(result.manifest)
+    pixel = compose(sheet, folder, None).pixelColor(3, 3)
+    assert abs(pixel.red() - 128) <= 3 and abs(pixel.blue() - 127) <= 3
+
+
+def test_blend_mode_multiply_is_applied(tmp_path):
+    def build(psd):
+        psd.append(PixelLayer.frompil(solid((40, 30), (255, 255, 255, 255)), psd, "White", 0, 0))
+        mul = PixelLayer.frompil(solid((40, 30), (128, 128, 128, 255)), psd, "Grey", 0, 0)
+        mul.blend_mode = BlendMode.MULTIPLY
+        psd.append(mul)
+
+    result, folder = import_to(tmp_path, make_drawing_psd(tmp_path / "mul.psd", build), "mul")
+    sheet = layered.load_sheet(result.manifest)
+    assert sheet.nodes[1].blend == "multiply"
+    assert abs(compose(sheet, folder, None).pixelColor(3, 3).red() - 128) <= 3
+
+
+def test_clipped_layers_only_show_inside_the_layer_below(tmp_path):
+    def build(psd):
+        psd.append(PixelLayer.frompil(solid((40, 30), (255, 0, 0, 255)), psd, "Body", 0, 0))
+        psd.append(PixelLayer.frompil(solid((10, 10), (0, 0, 255, 255)), psd, "Patch", 0, 0))
+        shade = PixelLayer.frompil(solid((40, 30), (0, 255, 0, 255)), psd, "Shade", 0, 0)
+        shade.clipping = True
+        psd.append(shade)
+
+    result, folder = import_to(tmp_path, make_drawing_psd(tmp_path / "clip.psd", build), "clip")
+    sheet = layered.load_sheet(result.manifest)
+    assert [node.clip for node in sheet.nodes] == [False, False, True]
+    picture = compose(sheet, folder, None)
+    assert picture.pixelColor(5, 5).green() == 255  # inside the patch: the clipped shade shows
+    assert picture.pixelColor(25, 20).red() == 255  # outside it: the shade is hidden
+
+
+def test_a_group_opacity_is_applied_as_a_whole(tmp_path):
+    def build(psd):
+        psd.append(PixelLayer.frompil(solid((40, 30), (0, 0, 255, 255)), psd, "Blue", 0, 0))
+        group = psd.create_group()
+        group.name = "Half"
+        group.opacity = 128
+        group.append(PixelLayer.frompil(solid((40, 30), (255, 0, 0, 255)), group, "Red", 0, 0))
+        psd.append(group)
+
+    result, folder = import_to(tmp_path, make_drawing_psd(tmp_path / "grp.psd", build), "grp")
+    sheet = layered.load_sheet(result.manifest)
+    pixel = compose(sheet, folder, None).pixelColor(3, 3)
+    assert abs(pixel.red() - 128) <= 3 and abs(pixel.blue() - 127) <= 3
+    switched_off = compose(sheet, folder, {"Half": False}).pixelColor(3, 3)
+    assert switched_off.blue() == 255 and switched_off.red() == 0
+
+
+def test_engine_keeps_the_layer_switches_through_save_and_load(story):
     project, _rel, _folder = story
-    block = project.scenes["start"].blocks[0]
-    block.data["layers"] = {"Face / Eyes open": False, "Face / Eyes closed": True}
+    project.scenes["start"].blocks[0].data["layers"] = {"Face / Eyes open": False, "Face / Eyes closed": True}
     eng = StoryEngine(project)
     eng.start()
     assert eng.stage["ema"].layers == {"Face / Eyes open": False, "Face / Eyes closed": True}
-    snap = eng.snapshot()
     other = StoryEngine(project)
-    other.restore(snap)
+    other.restore(eng.snapshot())
     assert other.stage["ema"].layers == {"Face / Eyes open": False, "Face / Eyes closed": True}
 
 
@@ -118,11 +196,25 @@ def test_a_plain_picture_show_has_no_layer_switches(story):
     assert eng.stage["ema"] == StageEntry("plain", "center", 0.0, 1.0, False, None)
 
 
+def test_the_renderer_draws_a_layered_sprite_with_its_switches(story, qapp):
+    project, rel, _folder = story
+    r = Renderer(project)
+    default = r.sprite_pix(rel, None).toImage()
+    swapped = r.sprite_pix(rel, {"Face / Eyes open": False, "Face / Eyes closed": True}).toImage()
+    assert default.width() == swapped.width()
+    assert default.pixelColor(default.width() * 7 // 40, default.height() * 7 // 30).blue() == 255
+    assert swapped.pixelColor(swapped.width() * 7 // 40, swapped.height() * 7 // 30).green() == 255
+
+
 def test_a_broken_manifest_is_reported_not_crashed_on(tmp_path):
     bad = tmp_path / "layers.json"
     bad.write_text("{not json", encoding="utf-8")
     with pytest.raises(ValueError):
         layered.load_sheet(bad)
+    old = tmp_path / "old.json"
+    old.write_text('{"format": 1, "width": 1, "height": 1, "layers": []}', encoding="utf-8")
+    with pytest.raises(ValueError, match="add the .psd again"):
+        layered.load_sheet(old)
 
 
 def test_a_file_that_is_not_a_psd_is_refused(tmp_path):
@@ -132,8 +224,9 @@ def test_a_file_that_is_not_a_psd_is_refused(tmp_path):
         import_psd(fake, tmp_path / "out")
 
 
-def test_the_inspector_lists_layers_and_a_tick_stores_the_switches(story, qapp, tmp_path):
-    from PySide6.QtWidgets import QCheckBox
+def test_the_inspector_shows_a_layer_tree_and_ticks_switch_layers(story, qapp):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QTreeWidget
 
     from vnmaker.editor.document import Document
     from vnmaker.editor.inspector import BlockInspector
@@ -142,15 +235,23 @@ def test_the_inspector_lists_layers_and_a_tick_stores_the_switches(story, qapp, 
     doc = Document(project, project.root / "story.vnproj")
     ins = BlockInspector(doc)
     ins.set_block("start", 0)
-    boxes = {box.text(): box for box in ins.findChildren(QCheckBox)}
-    assert set(boxes) >= {"Body", "Face / Eyes open", "Face / Eyes closed", "Blush"}
-    assert boxes["Face / Eyes open"].isChecked() and not boxes["Blush"].isChecked()
+    tree = ins.findChild(QTreeWidget)
+    assert tree is not None
+    face = tree.topLevelItem(1)
+    assert face.text(0).startswith("Face") and face.childCount() == 2
+    assert face.child(0).checkState(0) == Qt.Checked and face.child(1).checkState(0) == Qt.Unchecked
 
-    boxes["Face / Eyes open"].setChecked(False)
-    boxes["Face / Eyes closed"].setChecked(True)
+    face.child(0).setCheckState(0, Qt.Unchecked)
     layers = project.scenes["start"].blocks[0].get("layers")
-    assert layers["Face / Eyes open"] is False and layers["Face / Eyes closed"] is True
-    assert layers["Body"] is True and layers["Blush"] is False
+    assert layers["Face / Eyes open"] is False and layers["Face / Eyes closed"] is False
+
+    face.setCheckState(0, Qt.Unchecked)  # switching the group off switches all its layers off
+    layers = project.scenes["start"].blocks[0].get("layers")
+    assert layers["Face"] is False and layers["Face / Eyes closed"] is False
+
+    face.setCheckState(0, Qt.Checked)  # and on again switches them all on
+    layers = project.scenes["start"].blocks[0].get("layers")
+    assert layers["Face"] is True and layers["Face / Eyes open"] is True and layers["Face / Eyes closed"] is True
 
 
 def test_the_thumbnail_of_a_layered_sprite_is_its_preview(story, qapp):
@@ -159,5 +260,4 @@ def test_the_thumbnail_of_a_layered_sprite_is_its_preview(story, qapp):
 
     project, rel, _folder = story
     doc = Document(project, project.root / "story.vnproj")
-    icon = thumbnail(doc, rel)
-    assert not icon.isNull()
+    assert not thumbnail(doc, rel).isNull()

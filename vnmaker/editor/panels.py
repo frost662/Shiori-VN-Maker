@@ -464,11 +464,15 @@ class CharactersPanel(QWidget):
     def add_sprites_from_files(self, paths: list[Path]) -> list[str]:
         added: list[str] = []
         errors: list[str] = []
+        notes: list[str] = []
         for path in paths:
             try:
                 if path.suffix.lower() == ".psd":
-                    rel = self.doc.import_psd(path)
+                    rel, skipped = self.doc.import_psd(path)
                     tag = self.add_sprite_from_asset(rel, path.name)
+                    if skipped:
+                        notes.append(f"{path.name}: these adjustment layers can't be drawn yet and were left out: "
+                                     + ", ".join(skipped))
                 elif path.suffix.lower() in IMAGE_EXTS:
                     tag = self.add_sprite_from_asset(self.doc.import_asset(path))
                 else:
@@ -479,6 +483,8 @@ class CharactersPanel(QWidget):
                 errors.append(str(exc))
         if errors:
             _warn(self, "Some files were skipped", "\n".join(errors))
+        if notes:
+            _warn(self, "Some layers were left out", "\n".join(notes))
         return added
 
     def request_add_sprite(self) -> None:
