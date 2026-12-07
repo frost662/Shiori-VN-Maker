@@ -24,12 +24,13 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
-    QSlider,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
 from ..engine import coerce
+from ..effects import EFFECTS
 from ..model import COMPARATORS, POSITIONS, SET_OPS, ProjectError
 from .blocks import CMP_LABELS, SET_VERBS, TYPE_LABELS, describe, position_label
 from .document import AUDIO_EXTS, IMAGE_EXTS, Document
@@ -171,6 +172,9 @@ class BlockInspector(QScrollArea):
     def _build_say(self, block, form, layout) -> None:
         form.addRow("Who speaks", self._combo(self._char_items(narrator=True), block.get("speaker", ""),
                                               lambda v: self._set(speaker=v)))
+        form.addRow("Speaker effect", self._combo(
+            [("None", "none")] + [(label, key) for key, label in EFFECTS.items()],
+            block.get("talk_effect", "none"), lambda v: self._set(talk_effect=v)))
         text = QPlainTextEdit(str(block.get("text", "")))
         text.setMinimumHeight(110)
         text.setPlaceholderText("What do they say? Use {name} to show a variable's value.")
@@ -206,12 +210,40 @@ class BlockInspector(QScrollArea):
         named = [(position_label(n).capitalize(), n) for n in POSITIONS]
         items = named + ([(f"Custom ({position_label(pos)})", pos)] if not isinstance(pos, str) else [])
         form.addRow("Where", self._combo(items, pos, lambda v: self._set_structural(pos=v)))
-        slider = QSlider(Qt.Horizontal)
-        slider.setRange(4, 96)
-        slider.setValue(round((pos if not isinstance(pos, str) else POSITIONS.get(pos, 0.5)) * 100))
-        slider.valueChanged.connect(lambda v: self._set(pos=v / 100))
-        form.addRow("Fine tune", slider)
-        layout.addWidget(self._note("Tip: you can also drag the character on the stage."))
+        across = POSITIONS.get(pos, 0.5) if isinstance(pos, str) else pos
+        form.addRow("Across (%)", self._number_box(across * 100, 0, 100,
+                                                  lambda v: self._set(pos=v / 100)))
+        form.addRow("Height (%)", self._number_box(block.get("lift", 0), 0, 100,
+                                                  lambda v: self._set(lift=v)))
+        form.addRow("Size (%)", self._number_box(block.get("scale", 100), 20, 250,
+                                                lambda v: self._set(scale=v)))
+        mirror = QCheckBox("Mirror sideways")
+        mirror.setChecked(bool(block.get("flip", False)))
+        mirror.toggled.connect(lambda v: self._set(flip=v))
+        form.addRow("", mirror)
+        form.addRow("Effect when it appears", self._combo(
+            [("None", "none")] + [(label, key) for key, label in EFFECTS.items()],
+            block.get("effect", "none"), lambda v: self._set(effect=v)))
+        layout.addWidget(self._note("Tip: you can also drag the character on the stage. Height lifts it off the "
+                                    "bottom of the screen. Size 100% is the picture as drawn."))
+
+    def _build_effect(self, block, form, layout) -> None:
+        form.addRow("Character", self._combo(self._char_items(), block.get("char", ""),
+                                             lambda v: self._set(char=v)))
+        form.addRow("Effect", self._combo(list(EFFECTS.items()), block.get("kind", "shake"),
+                                          lambda v: self._set(kind=v)))
+        form.addRow("Length", self._number_box(block.get("ms", 500), 100, 3000,
+                                              lambda v: self._set(ms=v), suffix=" ms", step=50))
+        layout.addWidget(self._note("The character must be on the stage when this step runs."))
+
+    def _number_box(self, value, low: int, high: int, on_change, suffix: str = "%", step: int = 1) -> QSpinBox:
+        box = QSpinBox()
+        box.setRange(low, high)
+        box.setSuffix(suffix)
+        box.setSingleStep(step)
+        box.setValue(int(round(float(value))))
+        box.valueChanged.connect(on_change)
+        return box
 
     def _build_hide(self, block, form, layout) -> None:
         form.addRow("Character", self._combo(self._char_items(), block.get("char", ""), lambda v: self._set(char=v)))

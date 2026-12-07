@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Union
 
+from .effects import DEFAULT_MS as DEFAULT_EFFECT_MS
 from .model import POSITIONS, Project
 
 MAX_STEPS_PER_ADVANCE = 10_000  # guards against jump loops with no dialogue
@@ -153,6 +154,9 @@ _VAR_RE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_ ]*)\}")
 class StageEntry:
     sprite: str
     pos: str | float
+    lift: float = 0.0  # how far up from the bottom, fraction of screen height
+    scale: float = 1.0  # picture size, 1.0 = as drawn
+    flip: bool = False  # mirror sideways
 
 
 @dataclass
@@ -174,6 +178,7 @@ class StoryEngine:
         self.current: Event | None = None
         self._sfx: list[str] = []
         self._voice: list[str] = []
+        self._effects: list[tuple[str, str, int]] = []
         self.reset()
 
     # -- convenience accessors ------------------------------------------------
@@ -194,6 +199,11 @@ class StoryEngine:
         out, self._voice = self._voice, []
         return out
 
+    def drain_effects(self) -> list[tuple[str, str, int]]:
+        """Sprite effects (character, effect, milliseconds) since the last call."""
+        out, self._effects = self._effects, []
+        return out
+
     # -- control ----------------------------------------------------------------
     def reset(self) -> None:
         self.state = State(
@@ -203,6 +213,7 @@ class StoryEngine:
         self.current = None
         self._sfx = []
         self._voice = []
+        self._effects = []
 
     def start(self) -> Event:
         self.reset()
@@ -293,6 +304,8 @@ class StoryEngine:
             name = char.name if char else ""
             color = char.color if char else "#ffffff"
             text = self._text(str(block.get("text", "")))
+            if speaker_id and block.get("talk_effect", "none") != "none":
+                self._effects.append((speaker_id, block.get("talk_effect"), DEFAULT_EFFECT_MS))
             st.backlog.append((name, text))
             del st.backlog[:-BACKLOG_LIMIT]
             return SayEvent(speaker_id, name, color, text)
@@ -333,7 +346,16 @@ class StoryEngine:
             pos = block.get("pos", "center")
             if pos not in POSITIONS and not isinstance(pos, (int, float)):
                 raise StoryError(f"Unknown position {pos!r}")
-            st.stage[block.get("char", "")] = StageEntry(block.get("sprite", "default"), pos)
+            entry = StageEntry(
+                block.get("sprite", "default"),
+                pos,
+                float(block.get("lift", 0)) / 100,
+                max(0.01, float(block.get("scale", 100)) / 100),
+                bool(block.get("flip", False)),
+            )
+            st.stage[block.get("char", "")] = entry
+            if block.get("effect", "none") != "none":
+                self._effects.append((block.get("char", ""), block.get("effect"), DEFAULT_EFFECT_MS))
         elif t == "hide":
             st.stage.pop(block.get("char", ""), None)
         elif t == "set":
@@ -348,6 +370,8 @@ class StoryEngine:
         elif t == "sfx":
             if block.get("file"):
                 self._sfx.append(block.get("file"))
+        elif t == "effect":
+            self._effects.append((block.get("char", ""), block.get("kind", "shake"), int(block.get("ms", DEFAULT_EFFECT_MS))))
         elif t == "voice":
             if block.get("file"):
                 self._voice.append(block.get("file"))
@@ -382,13 +406,14 @@ class StoryEngine:
         so half-finished scenes still preview. The engine's real state is untouched.
         """
         scene = self.project.scenes.get(scene_id)
-        saved = (self.state, self.current, self._sfx, self._voice)
+        saved = (self.state, self.current, self._sfx, self._voice, self._effects)
         self.state = State(
             scene=scene_id,
             variables={k: coerce(v) for k, v in self.project.variables.items()},
         )
         self._sfx = []
         self._voice = []
+        self._effects = []
         try:
             if scene is not None:
                 for block in scene.blocks[: upto + 1]:
@@ -400,7 +425,7 @@ class StoryEngine:
                         pass
             return self.state
         finally:
-            self.state, self.current, self._sfx, self._voice = saved
+            self.state, self.current, self._sfx, self._voice, self._effects = saved
 
     # -- saving ------------------------------------------------------------------
     def snapshot(self) -> dict[str, Any]:
@@ -415,7 +440,10 @@ class StoryEngine:
             "variables": dict(st.variables),
             "bg": st.bg,
             "bg_fade": st.bg_fade,
-            "stage": {k: {"sprite": v.sprite, "pos": v.pos} for k, v in st.stage.items()},
+            "stage": {
+                k: {"sprite": v.sprite, "pos": v.pos, "lift": v.lift, "scale": v.scale, "flip": v.flip}
+                for k, v in st.stage.items()
+            },
             "music": st.music,
             "backlog": [list(item) for item in st.backlog],
             "event": event_to_dict(self.current),
@@ -432,11 +460,17 @@ class StoryEngine:
             variables=dict(snap["variables"]),
             bg=snap["bg"],
             bg_fade=snap.get("bg_fade", True),
-            stage={k: StageEntry(v["sprite"], v["pos"]) for k, v in snap["stage"].items()},
+            stage={
+                k: StageEntry(
+                    v["sprite"], v["pos"], float(v.get("lift", 0.0)), float(v.get("scale", 1.0)), bool(v.get("flip", False))
+                )
+                for k, v in snap["stage"].items()
+            },
             music=snap["music"],
             backlog=[tuple(item) for item in snap["backlog"]],
         )
         self._sfx = []
         self._voice = []
+        self._effects = []
         self.current = event_from_dict(snap["event"])
         return self.current

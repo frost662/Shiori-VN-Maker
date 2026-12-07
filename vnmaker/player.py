@@ -65,6 +65,7 @@ from .engine import (
     StoryEngine,
     StoryError,
 )
+from .effects import offset as effect_offset
 from .model import Project
 from .render import Renderer
 from .ui_config import (
@@ -229,6 +230,7 @@ class VNPlayer(QWidget):
         self._fade = 1.0
         self._fade_prev_bg = ""
         self._fade_chars: set[str] = set()
+        self._motions: list[tuple[str, str, int, float]] = []  # (character, effect, ms, started)
         self._fade_t0 = 0.0
 
         # The author's button bar and config screen, and the player's own choices.
@@ -347,6 +349,7 @@ class VNPlayer(QWidget):
         self.auto = False
         self.skip = False
         self._fade_chars = set()
+        self._motions = []
         self.audio.stop()
         self._run(self.engine.start)
 
@@ -394,6 +397,9 @@ class VNPlayer(QWidget):
         for clip in self.engine.drain_voice():
             if not (self.skip or self._skip_hold):  # voice is not heard while skipping
                 self.audio.play_voice(clip)
+        for cid, kind, ms in self.engine.drain_effects():
+            if not (self.skip or self._skip_hold):  # effects are not shown while skipping
+                self._motions.append((cid, kind, ms, time.monotonic()))
         if isinstance(event, ChoiceEvent):
             self._skip_at_choice = (self.skip or self._skip_hold) and bool(self.prefs.get("resume_skip", True))
             self.skip = False
@@ -580,10 +586,24 @@ class VNPlayer(QWidget):
         self.update()
 
     # ------------------------------------------------------------------ timing
+    def _motion(self, cid: str, now: float) -> tuple[float, float, float]:
+        """Summed effect motion for one character right now (see vnmaker/effects.py)."""
+        dx = dy = 0.0
+        k = 1.0
+        for who, kind, ms, started in self._motions:
+            t = (now - started) * 1000 / max(1, ms)
+            if who == cid and 0 <= t < 1:
+                a, b, scale = effect_offset(kind, t)
+                dx += a
+                dy += b
+                k *= scale
+        return dx, dy, k
+
     def _tick(self) -> None:
         now = time.monotonic()
         dt = min(now - self._last, 0.25)
         self._last = now
+        self._motions = [m for m in self._motions if (now - m[3]) * 1000 < max(1, m[2])]
         if self._fade < 1.0:
             t = min(1.0, (now - self._fade_t0) * 1000 / self.FADE_MS)
             self._fade = t * t * (3 - 2 * t)  # smoothstep ease; exactly 1.0 at the end
@@ -662,11 +682,12 @@ class VNPlayer(QWidget):
             self.r.paint_background(p, state.bg)
 
         speaker = ev.speaker_id if isinstance(ev, SayEvent) else ""
+        now = time.monotonic()
         for cid, entry in state.stage.items():
             alpha = self._fade if cid in self._fade_chars and self._fade < 1.0 else 1.0
             if speaker and speaker in state.stage and cid != speaker:
                 alpha *= 0.62
-            self.r.paint_sprite(p, cid, entry, alpha)
+            self.r.paint_sprite(p, cid, entry, alpha, self._motion(cid, now))
 
         if isinstance(ev, SayEvent):
             p.setOpacity(self.textbox_opacity)

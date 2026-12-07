@@ -311,6 +311,8 @@ SECTIONS: list[dict[str, Any]] = [
             ("list", [
                 ("Who speaks", "A character, or Narrator (no name tag). The name is shown in the character's colour."),
                 ("Text", "What is said. Long lines wrap. Use {variable} to show a variable's value; see the Variables section."),
+                ("Speaker effect", "Optional. A short effect (shake, pop, bounce or jump) on the speaker's picture as the line "
+                                   "starts. Only happens if the speaker is on the stage."),
             ]),
             ("h", "Background (bg)"),
             ("list", [
@@ -325,10 +327,24 @@ SECTIONS: list[dict[str, Any]] = [
                               "Hide character removes them from the stage."),
                 ("Expression", "Which sprite of the character to show."),
                 ("Where", "Left, centre or right on the stage, or a far-left and far-right position."),
-                ("Fine tune", "A slider to nudge the position between the named places."),
+                ("Across", "The exact left-to-right position, 0% (left edge) to 100% (right edge). Changing it moves the "
+                           "character away from the named position."),
+                ("Height", "How far the character is lifted off the bottom of the screen, 0% to 100% of the screen height."),
+                ("Size", "The picture's size, 20% to 250%. 100% is the picture as drawn."),
+                ("Mirror sideways", "Flips the picture left to right."),
+                ("Effect when it appears", "Optional. A short effect (shake, pop, bounce or jump) played once as the "
+                                           "character appears. See the Effect step for what each one does."),
             ]),
             ("h", "Hide character (hide)"),
             ("list", [("Character", "Who leaves the stage.")]),
+            ("h", "Effect (effect)"),
+            ("list", [
+                ("Character", "Who the effect is played on. They must be on the stage when the step runs."),
+                ("Effect", "Shake (the picture trembles side to side), Pop (grows a little and springs back), "
+                           "Bounce (hops twice on the spot) or Jump (one higher hop)."),
+                ("Length", "How long the effect lasts, 100 to 3000 milliseconds. Effects are not shown while the "
+                           "player is skipping, and they are not replayed when a saved game is loaded."),
+            ]),
             ("h", "Choice"),
             ("list", [
                 ("Question", "Shown above the options. Can be left empty."),
@@ -644,7 +660,7 @@ SECTIONS: list[dict[str, Any]] = [
                        "config_style), the title screen (title_screen) and the story map positions (graph)."),
             ]),
             ("h", "The step types in the file"),
-            ("p", "bg, show, hide, say, choice, set, if, jump, music, sfx, voice and end. Each has the fields shown in the step types "
+            ("p", "bg, show, hide, effect, say, choice, set, if, jump, music, sfx, voice and end. Each has the fields shown in the step types "
                   "section, using the same names."),
         ],
     },

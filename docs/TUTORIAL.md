@@ -229,6 +229,7 @@ Each step type does one thing. The inspector shows the fields for the selected s
 
 - **Who speaks**: A character, or Narrator (no name tag). The name is shown in the character's colour.
 - **Text**: What is said. Long lines wrap. Use {variable} to show a variable's value; see the Variables section.
+- **Speaker effect**: Optional. A short effect (shake, pop, bounce or jump) on the speaker's picture as the line starts. Only happens if the speaker is on the stage.
 
 ### Background (bg)
 
@@ -240,11 +241,21 @@ Each step type does one thing. The inspector shows the fields for the selected s
 - **Character**: Who appears. A character only stays on stage within the scene that shows them: each scene starts with an empty stage, so show them again in every scene they appear in. Hide character removes them from the stage.
 - **Expression**: Which sprite of the character to show.
 - **Where**: Left, centre or right on the stage, or a far-left and far-right position.
-- **Fine tune**: A slider to nudge the position between the named places.
+- **Across**: The exact left-to-right position, 0% (left edge) to 100% (right edge). Changing it moves the character away from the named position.
+- **Height**: How far the character is lifted off the bottom of the screen, 0% to 100% of the screen height.
+- **Size**: The picture's size, 20% to 250%. 100% is the picture as drawn.
+- **Mirror sideways**: Flips the picture left to right.
+- **Effect when it appears**: Optional. A short effect (shake, pop, bounce or jump) played once as the character appears. See the Effect step for what each one does.
 
 ### Hide character (hide)
 
 - **Character**: Who leaves the stage.
+
+### Effect (effect)
+
+- **Character**: Who the effect is played on. They must be on the stage when the step runs.
+- **Effect**: Shake (the picture trembles side to side), Pop (grows a little and springs back), Bounce (hops twice on the spot) or Jump (one higher hop).
+- **Length**: How long the effect lasts, 100 to 3000 milliseconds. Effects are not shown while the player is skipping, and they are not replayed when a saved game is loaded.
 
 ### Choice
 
@@ -277,6 +288,10 @@ Each step type does one thing. The inspector shows the fields for the selected s
 ### Sound effect (sfx)
 
 - **Sound**: A short sound played once when the step is reached.
+
+### Voice
+
+- **Clip**: A voice recording from the Files panel. It plays once when the step is reached, and a new voice clip cuts off the one before it. Put it just before the dialogue it belongs to. Voice is not heard while the player is skipping. Voice clips are packed into voice.pak when the game is exported.
 
 ### The End (end)
 
@@ -503,7 +518,7 @@ A story is a folder with a file called story.vnproj and an assets folder beside 
 
 ### The step types in the file
 
-bg, show, hide, say, choice, set, if, jump, music, sfx and end. Each has the fields shown in the step types section, using the same names.
+bg, show, hide, effect, say, choice, set, if, jump, music, sfx, voice and end. Each has the fields shown in the step types section, using the same names.
 
 <a id="shortcuts"></a>
 ## Keyboard shortcuts in the editor

@@ -15,6 +15,7 @@ from .theme import CATEGORY, T
 # Which icon stands for which kind of step.
 BLOCK_ICON = {
     "say": "chat",
+    "effect": "bolt",
     "choice": "choice",
     "bg": "landscape",
     "show": "person",

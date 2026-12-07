@@ -119,3 +119,34 @@ def test_skip_stops_at_choice(player):
         time.sleep(0.01)
     assert isinstance(player.story_event, ChoiceEvent)
     assert player.skip is False
+
+
+def test_a_sprite_effect_animates_and_then_settles(app, tmp_path):
+    import time
+
+    from vnmaker.model import Block
+
+    project = Project(title="Motion")
+    project.add_character("mira", "Mira", "#ff8899")
+    scene = project.add_scene("start")
+    scene.blocks = [
+        Block.new("show", char="mira", sprite="default", pos="center", effect="pop"),
+        Block.new("say", speaker="mira", text="Hi."),
+    ]
+    player = VNPlayer(project, save_dir=tmp_path / "saves")
+    player.resize(960, 540)
+    player.show()
+    try:
+        player.new_game()
+        assert player._motions, "the show step's pop effect should be queued for the player"
+        cid, kind, ms, started = player._motions[0]
+        assert (cid, kind) == ("mira", "pop")
+        dx, dy, scale = player._motion("mira", started + ms / 2000)  # halfway through
+        assert scale == pytest.approx(1.12)
+        assert player._motion("mira", started + ms / 1000 + 0.05) == (0.0, 0.0, 1.0)
+        player.grab()  # paints a frame with the effect in it without error
+        player._motions = [(cid, kind, ms, time.monotonic() - 10)]
+        player._tick()
+        assert player._motions == []  # finished effects are dropped
+    finally:
+        player.close()

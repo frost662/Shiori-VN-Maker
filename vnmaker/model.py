@@ -16,16 +16,22 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from vnmaker.effects import EFFECTS, valid_effect
+
 FORMAT_VERSION = 1
 PROJECT_EXT = ".vnproj"
+
+
+def _number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 # Every block type and the fields it understands, with defaults. The editor
 # builds its forms from this table and the engine only reads these fields.
 BLOCK_FIELDS: dict[str, dict[str, Any]] = {
     "bg": {"image": "", "fade": True},
-    "show": {"char": "", "sprite": "default", "pos": "center"},
+    "show": {"char": "", "sprite": "default", "pos": "center", "lift": 0, "scale": 100, "flip": False, "effect": "none"},
     "hide": {"char": ""},
-    "say": {"speaker": "", "text": ""},
+    "say": {"speaker": "", "text": "", "talk_effect": "none"},
     "choice": {"prompt": "", "options": []},
     "set": {"var": "", "op": "=", "value": 0},
     "if": {"var": "", "cmp": "==", "value": 0, "goto": ""},
@@ -33,6 +39,7 @@ BLOCK_FIELDS: dict[str, dict[str, Any]] = {
     "music": {"file": ""},
     "sfx": {"file": ""},
     "voice": {"file": ""},
+    "effect": {"char": "", "kind": "shake", "ms": 500},
     "end": {},
 }
 
@@ -314,6 +321,12 @@ def validate(project: Project, check_assets: bool = True) -> list[Problem]:
                     block.get("pos"), (int, float)
                 ):
                     err(sid, i, f"Unknown position {block.get('pos')!r}")
+                if not _number(block.get("scale", 100)) or float(block.get("scale", 100)) <= 0:
+                    err(sid, i, "Size must be more than 0%")
+                if not _number(block.get("lift", 0)):
+                    err(sid, i, "Height must be a number")
+                if not valid_effect(str(block.get("effect", "none"))):
+                    err(sid, i, f"Unknown effect {block.get('effect')!r}")
             elif t == "hide":
                 if block.get("char") not in project.characters:
                     err(sid, i, f"Hides unknown character {block.get('char')!r}")
@@ -323,6 +336,14 @@ def validate(project: Project, check_assets: bool = True) -> list[Problem]:
                     err(sid, i, f"Unknown speaker {speaker!r}")
                 if not str(block.get("text", "")).strip():
                     warn(sid, i, "Dialogue line is empty")
+                if not valid_effect(str(block.get("talk_effect", "none"))):
+                    err(sid, i, f"Unknown effect {block.get('talk_effect')!r}")
+            elif t == "effect":
+                cid = block.get("char", "")
+                if cid not in project.characters:
+                    err(sid, i, f"Effect on unknown character {cid!r}")
+                if block.get("kind") not in EFFECTS:
+                    err(sid, i, f"Unknown effect {block.get('kind')!r}")
             elif t == "choice":
                 options = block.get("options", [])
                 if not options:

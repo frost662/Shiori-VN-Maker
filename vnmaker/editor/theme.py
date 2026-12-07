@@ -36,6 +36,7 @@ class T:
 # One colour per kind of step, used for badges and the step list.
 CATEGORY = {
     "say": "#7c9cff",
+    "effect": "#f472b6",
     "choice": "#fbbf24",
     "bg": "#2dd4bf",
     "show": "#4ade80",

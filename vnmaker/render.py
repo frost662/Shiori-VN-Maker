@@ -140,25 +140,40 @@ class Renderer:
         p.restore()
 
     # ---------------------------------------------------------------- sprites
-    def sprite_rect(self, cid: str, entry) -> QRectF:
-        """Where a stage entry is drawn, in logical coordinates (for hit-testing)."""
+    def sprite_rect(self, cid: str, entry, motion: tuple[float, float, float] = (0.0, 0.0, 1.0)) -> QRectF:
+        """Where a stage entry is drawn, in logical coordinates (for hit-testing).
+
+        ``motion`` is an effect's current (dx, dy, scale), see vnmaker/effects.py.
+        The picture stands on a line set by its height lift and grows from its feet.
+        """
+        dx, dy, k = motion
         char = self.project.characters.get(cid)
-        cx = stage_x(entry.pos) * self.W
+        cx = (stage_x(entry.pos) + dx) * self.W
+        size = entry.scale * k
+        bottom = self.H * (1.0 - entry.lift - dy)
         rel = char.sprites.get(entry.sprite, "") if char else ""
         pix = self.sprite_pix(rel) if rel else None
         if pix is not None:
-            return QRectF(cx - pix.width() / 2, self.H - pix.height(), pix.width(), pix.height())
-        return QRectF(cx - self.W * 0.09, self.H * 0.18, self.W * 0.18, self.H * 0.82)
+            w, h = pix.width() * size, pix.height() * size
+            return QRectF(cx - w / 2, bottom - h, w, h)
+        w, h = self.W * 0.18 * size, self.H * 0.82 * size
+        return QRectF(cx - w / 2, bottom - h, w, h)
 
-    def paint_sprite(self, p: QPainter, cid: str, entry, alpha: float = 1.0) -> None:
+    def paint_sprite(self, p: QPainter, cid: str, entry, alpha: float = 1.0,
+                     motion: tuple[float, float, float] = (0.0, 0.0, 1.0)) -> None:
         char = self.project.characters.get(cid)
-        rect = self.sprite_rect(cid, entry)
+        rect = self.sprite_rect(cid, entry, motion)
         rel = char.sprites.get(entry.sprite, "") if char else ""
         pix = self.sprite_pix(rel) if rel else None
         p.save()
         p.setOpacity(alpha)
+        if entry.flip:
+            mid = rect.center().x()
+            p.translate(mid, 0)
+            p.scale(-1, 1)
+            p.translate(-mid, 0)
         if pix is not None:
-            p.drawPixmap(int(rect.x()), int(rect.y()), pix)
+            p.drawPixmap(rect, pix, QRectF(pix.rect()))
         else:  # placeholder so a missing image is obvious but never fatal
             color = QColor(char.color if char else "#888888")
             path = QPainterPath()

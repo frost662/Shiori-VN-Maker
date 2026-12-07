@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QStyledItemDelegate,
 )
 
+from ..effects import EFFECTS
 from ..model import Block, Problem, Project
 from .document import Document
 from .icons import BLOCK_ICON, badge, icon, pixmap
@@ -21,6 +22,7 @@ from .theme import CATEGORY, T
 
 TYPE_LABELS = {
     "say": "Dialogue",
+    "effect": "Effect",
     "choice": "Choice",
     "bg": "Background",
     "show": "Show character",
@@ -36,7 +38,7 @@ TYPE_LABELS = {
 CATEGORY_COLORS = CATEGORY
 ADD_MENU_GROUPS = [
     ["say", "choice"],
-    ["show", "hide", "bg"],
+    ["show", "hide", "bg", "effect"],
     ["music", "sfx", "voice"],
     ["set", "if", "jump", "end"],
 ]
@@ -82,6 +84,8 @@ def describe(project: Project, block: Block) -> str:
         return f"Show {char(block.get('char', ''))} ({block.get('sprite', '')}), {position_label(block.get('pos', 'center'))}"
     if t == "hide":
         return f"Hide {char(block.get('char', ''))}"
+    if t == "effect":
+        return f"{EFFECTS.get(block.get('kind', ''), '?')} {char(block.get('char', ''))}"
     if t == "set":
         return f"{block.get('var', '') or '(no variable)'} {SET_VERBS.get(block.get('op', '='), '?')} {block.get('value', '')}"
     if t == "if":
@@ -122,6 +126,9 @@ def describe_parts(project: Project, block: Block) -> tuple[str, str]:
     if t == "hide":
         c = project.characters.get(block.get("char", ""))
         return label, c.name if c else "(missing character)"
+    if t == "effect":
+        c = project.characters.get(block.get("char", ""))
+        return label, f"{EFFECTS.get(block.get('kind', ''), '?')} · {c.name if c else '(missing character)'}"
     text = describe(project, block)
     if t in ("bg", "music", "sfx", "voice") and ": " in text:
         return label, text.split(": ", 1)[1]
