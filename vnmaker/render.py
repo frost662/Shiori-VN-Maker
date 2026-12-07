@@ -12,6 +12,7 @@ from PySide6.QtGui import (
     QColor,
     QFont,
     QFontMetrics,
+    QImage,
     QLinearGradient,
     QPainter,
     QPainterPath,
@@ -19,6 +20,7 @@ from PySide6.QtGui import (
     QPixmap,
 )
 
+from . import layers as layered
 from .engine import ChoiceEvent, SayEvent
 from .model import POSITIONS, Project
 from .textbox import clean_textbox
@@ -37,7 +39,8 @@ class Renderer:
         self.W, self.H = project.width, project.height
         self._pix_cache: dict[str, QPixmap | None] = {}
         self._bg_cache: dict[str, QPixmap] = {}
-        self._sprite_cache: dict[str, QPixmap] = {}
+        self._sprite_cache: dict[object, QPixmap] = {}
+        self._sheet_cache: dict[str, layered.Sheet | None] = {}
         self._wrap_cache: dict[tuple[str, int], list[str]] = {}
 
         self.text_font = QFont()
@@ -56,6 +59,7 @@ class Renderer:
         self._pix_cache.clear()
         self._bg_cache.clear()
         self._sprite_cache.clear()
+        self._sheet_cache.clear()
 
     def pix(self, rel: str) -> QPixmap | None:
         if rel not in self._pix_cache:
@@ -75,19 +79,56 @@ class Renderer:
             self._bg_cache[rel] = scaled.copy(x, y, self.W, self.H)
         return self._bg_cache[rel]
 
-    def sprite_pix(self, rel: str) -> QPixmap | None:
-        pix = self.pix(rel)
-        if pix is None:
-            return None
-        if rel not in self._sprite_cache:
-            ratio = min(self.H * 0.92 / pix.height(), self.W * 0.42 / pix.width())
-            self._sprite_cache[rel] = pix.scaled(
-                max(1, int(pix.width() * ratio)),
-                max(1, int(pix.height() * ratio)),
+    def sheet(self, rel: str) -> layered.Sheet | None:
+        """The layer manifest a layered sprite points at (None when missing or broken)."""
+        if rel not in self._sheet_cache:
+            path = self.project.asset_path(rel)
+            try:
+                self._sheet_cache[rel] = layered.load_sheet(path)
+            except (OSError, ValueError, KeyError, TypeError):
+                self._sheet_cache[rel] = None
+        return self._sheet_cache[rel]
+
+    def sprite_pix(self, rel: str, overrides: dict[str, bool] | None = None) -> QPixmap | None:
+        """The picture for a sprite, scaled to fit the stage.
+
+        ``rel`` is a picture, or a layer manifest; for a manifest ``overrides`` says which
+        layers are on (name -> bool). Missing layers fall back to their default.
+        """
+        if layered.is_layered(rel):
+            sheet = self.sheet(rel)
+            if sheet is None:
+                return None
+            on = layered.shown(sheet, overrides)
+            key: object = (rel, tuple(layer.file for layer in on))
+            base = None if key in self._sprite_cache else self._compose(rel, sheet, on)
+        else:
+            key = rel
+            base = self.pix(rel)
+            if base is None:
+                return None
+        if key not in self._sprite_cache:
+            ratio = min(self.H * 0.92 / base.height(), self.W * 0.42 / base.width())
+            self._sprite_cache[key] = base.scaled(
+                max(1, int(base.width() * ratio)),
+                max(1, int(base.height() * ratio)),
                 Qt.IgnoreAspectRatio,
                 Qt.SmoothTransformation,
             )
-        return self._sprite_cache[rel]
+        return self._sprite_cache[key]
+
+    def _compose(self, rel: str, sheet: layered.Sheet, on: list) -> QPixmap:
+        """Stack the layers that are on, bottom to top, on a canvas the size of the .psd."""
+        folder = self.project.asset_path(rel).parent
+        image = QImage(sheet.width, sheet.height, QImage.Format_ARGB32_Premultiplied)
+        image.fill(Qt.transparent)
+        painter = QPainter(image)
+        for layer in on:
+            part = QImage(str(folder / layer.file))
+            if not part.isNull():
+                painter.drawImage(layer.x, layer.y, part)
+        painter.end()
+        return QPixmap.fromImage(image)
 
     def wrap(self, text: str, width: int, font: QFont | None = None) -> list[str]:
         font = font or self.text_font
@@ -152,7 +193,7 @@ class Renderer:
         size = entry.scale * k
         bottom = self.H * (1.0 - entry.lift - dy)
         rel = char.sprites.get(entry.sprite, "") if char else ""
-        pix = self.sprite_pix(rel) if rel else None
+        pix = self.sprite_pix(rel, entry.layers) if rel else None
         if pix is not None:
             w, h = pix.width() * size, pix.height() * size
             return QRectF(cx - w / 2, bottom - h, w, h)
@@ -164,7 +205,7 @@ class Renderer:
         char = self.project.characters.get(cid)
         rect = self.sprite_rect(cid, entry, motion)
         rel = char.sprites.get(entry.sprite, "") if char else ""
-        pix = self.sprite_pix(rel) if rel else None
+        pix = self.sprite_pix(rel, entry.layers) if rel else None
         p.save()
         p.setOpacity(alpha)
         if entry.flip:

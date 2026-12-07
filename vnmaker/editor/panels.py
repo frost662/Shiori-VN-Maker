@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..layers import PREVIEW, is_layered
 from ..model import ProjectError
 from .document import AUDIO_EXTS, IMAGE_EXTS, Document
 from .icons import icon as ui_icon
@@ -65,6 +66,8 @@ def _placeholder(label: str) -> QIcon:
 
 
 def thumbnail(doc: Document, rel: str) -> QIcon:
+    if is_layered(rel):  # a layered sprite shows the picture with its default layers on
+        rel = (Path(rel).parent / PREVIEW).as_posix()
     path = doc.project.asset_path(rel)
     try:
         key = (str(path), path.stat().st_mtime_ns)
@@ -447,25 +450,29 @@ class CharactersPanel(QWidget):
             self.doc.set_character_color(cid, color.name())
 
     # -- sprites
-    def add_sprite_from_asset(self, rel: str) -> str | None:
+    def add_sprite_from_asset(self, rel: str, name: str | None = None) -> str | None:
         cid = self.current_character()
         if not cid:
             _warn(self, "No character", "Add or select a character first, then drop the image on them.")
             return None
-        if self.doc.asset_kind(rel) != "image":
-            _warn(self, "Not an image", "Sprites have to be pictures.")
+        if not is_layered(rel) and self.doc.asset_kind(rel) != "image":
+            _warn(self, "Not an image", "Sprites have to be pictures or .psd files.")
             return None
         char = self.doc.project.characters[cid]
-        return self.doc.add_sprite(cid, sprite_tag_for(rel, cid, char.name), rel)
+        return self.doc.add_sprite(cid, sprite_tag_for(name or rel, cid, char.name), rel)
 
     def add_sprites_from_files(self, paths: list[Path]) -> list[str]:
         added: list[str] = []
         errors: list[str] = []
         for path in paths:
             try:
-                if path.suffix.lower() not in IMAGE_EXTS:
-                    raise ProjectError(f"{path.name} is not an image")
-                tag = self.add_sprite_from_asset(self.doc.import_asset(path))
+                if path.suffix.lower() == ".psd":
+                    rel = self.doc.import_psd(path)
+                    tag = self.add_sprite_from_asset(rel, path.name)
+                elif path.suffix.lower() in IMAGE_EXTS:
+                    tag = self.add_sprite_from_asset(self.doc.import_asset(path))
+                else:
+                    raise ProjectError(f"{path.name} is not an image or a .psd file")
                 if tag:
                     added.append(tag)
             except ProjectError as exc:
@@ -475,8 +482,8 @@ class CharactersPanel(QWidget):
         return added
 
     def request_add_sprite(self) -> None:
-        exts = " ".join(f"*{e}" for e in sorted(IMAGE_EXTS))
-        files, _ = QFileDialog.getOpenFileNames(self, "Add sprites", "", f"Images ({exts})")
+        exts = " ".join(f"*{e}" for e in sorted(IMAGE_EXTS | {".psd"}))
+        files, _ = QFileDialog.getOpenFileNames(self, "Add sprites", "", f"Images and .psd ({exts})")
         if files:
             self.add_sprites_from_files([Path(f) for f in files])
 

@@ -57,7 +57,7 @@ This walk-through builds a tiny story with one character and one choice. Follow 
 
 1. Choose New story on the first screen (or File > New story…). Type a story name and a version, such as 1.0, then press Create story. Your story is made in the Story folder next to Shiori VN Maker, with its story.vnproj file and an assets folder.
 2. Open the Files panel (the picture icon on the far left). Drag a picture from Windows Explorer onto the list. It is copied into the story's assets folder. Do this for a background, for example a room, and for a character picture.
-3. Open the Characters panel (the person icon). Click Add, type a name, then drag a character picture onto the Sprites box. A file named mira_smile.png becomes an expression called smile.
+3. Open the Characters panel (the person icon). Click Add, type a name, then drag a character picture onto the Sprites box. A file named mira_smile.png becomes an expression called smile. A Photoshop file (.psd) can also be added: every picture layer comes in, so one file can hold many expressions. Pick the layers to show in the Show character step.
 4. Open the Scenes panel. Select the scene the story should begin in and press Start here. Double-click its name to rename it, for example Intro.
 5. In the step list, click Background in the quick-add row. Pick the room picture in the Picture box of the step on the right.
 6. Click Character in the quick-add row. Choose the character and an expression, and choose where they stand (left, centre or right).
@@ -240,6 +240,7 @@ Each step type does one thing. The inspector shows the fields for the selected s
 
 - **Character**: Who appears. A character only stays on stage within the scene that shows them: each scene starts with an empty stage, so show them again in every scene they appear in. Hide character removes them from the stage.
 - **Expression**: Which sprite of the character to show.
+- **Layers**: Only for a sprite made from a .psd file: one tick box per layer of the Photoshop file, top layer first. Tick the parts to show, for example a mouth or a pair of eyes, and untick the rest. Changing the Expression resets the ticks to the file's own visibility.
 - **Where**: Left, centre or right on the stage, or a far-left and far-right position.
 - **Across**: The exact left-to-right position, 0% (left edge) to 100% (right edge). Changing it moves the character away from the named position.
 - **Height**: How far the character is lifted off the bottom of the screen, as a percentage of the screen height. Negative values move the character down past the bottom edge, which is useful with a large Size to show only the upper half of a body. Range: -300% to 100%.

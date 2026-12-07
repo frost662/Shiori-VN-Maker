@@ -1,4 +1,6 @@
 # What Shiori VN Maker needs. _setup.bat installs these into .venv.
 PySide6>=6.6
+# Reads .psd files for layered character sprites (editor only; the game never needs it).
+psd-tools>=1.9
 # Builds the game's .exe when you export a game.
 pyinstaller>=6.0

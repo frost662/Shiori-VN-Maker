@@ -157,6 +157,7 @@ class StageEntry:
     lift: float = 0.0  # how far up from the bottom, fraction of screen height
     scale: float = 1.0  # picture size, 1.0 = as drawn
     flip: bool = False  # mirror sideways
+    layers: dict | None = None  # for layered sprites: layer name -> on or off; None = the defaults
 
 
 @dataclass
@@ -352,6 +353,7 @@ class StoryEngine:
                 float(block.get("lift", 0)) / 100,
                 max(0.01, float(block.get("scale", 100)) / 100),
                 bool(block.get("flip", False)),
+                (dict(block.get("layers")) or None) if isinstance(block.get("layers"), dict) else None,
             )
             st.stage[block.get("char", "")] = entry
             if block.get("effect", "none") != "none":
@@ -441,7 +443,8 @@ class StoryEngine:
             "bg": st.bg,
             "bg_fade": st.bg_fade,
             "stage": {
-                k: {"sprite": v.sprite, "pos": v.pos, "lift": v.lift, "scale": v.scale, "flip": v.flip}
+                k: {"sprite": v.sprite, "pos": v.pos, "lift": v.lift, "scale": v.scale, "flip": v.flip,
+                    "layers": v.layers}
                 for k, v in st.stage.items()
             },
             "music": st.music,
@@ -462,7 +465,8 @@ class StoryEngine:
             bg_fade=snap.get("bg_fade", True),
             stage={
                 k: StageEntry(
-                    v["sprite"], v["pos"], float(v.get("lift", 0.0)), float(v.get("scale", 1.0)), bool(v.get("flip", False))
+                    v["sprite"], v["pos"], float(v.get("lift", 0.0)), float(v.get("scale", 1.0)),
+                    bool(v.get("flip", False)), v.get("layers"),
                 )
                 for k, v in snap["stage"].items()
             },

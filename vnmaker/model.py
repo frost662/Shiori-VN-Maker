@@ -29,7 +29,8 @@ def _number(value: Any) -> bool:
 # builds its forms from this table and the engine only reads these fields.
 BLOCK_FIELDS: dict[str, dict[str, Any]] = {
     "bg": {"image": "", "fade": True},
-    "show": {"char": "", "sprite": "default", "pos": "center", "lift": 0, "scale": 100, "flip": False, "effect": "none"},
+    "show": {"char": "", "sprite": "default", "pos": "center", "lift": 0, "scale": 100, "flip": False,
+             "effect": "none", "layers": {}},
     "hide": {"char": ""},
     "say": {"speaker": "", "text": "", "talk_effect": "none"},
     "choice": {"prompt": "", "options": []},

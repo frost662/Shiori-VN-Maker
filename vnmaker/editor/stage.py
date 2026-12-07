@@ -153,7 +153,7 @@ class StageCanvas(QWidget):
                 continue
             char = self.doc.project.characters.get(cid)
             rel = char.sprites.get(entry.sprite, "") if char else ""
-            pix = self.renderer.sprite_pix(rel) if rel else None
+            pix = self.renderer.sprite_pix(rel, entry.layers) if rel else None
             if pix is None:
                 return cid
             x, y = int(point.x() - rect.x()), int(point.y() - rect.y())

@@ -204,7 +204,18 @@ class BlockInspector(QScrollArea):
 
         form.addRow("Character", self._combo(self._char_items(), cid, change_char))
         sprites = [(tag, tag) for tag in (char.sprites if char else {})]
-        form.addRow("Expression", self._combo(sprites, block.get("sprite", ""), lambda v: self._set(sprite=v)))
+        form.addRow("Expression", self._combo(sprites, block.get("sprite", ""),
+                                             lambda v: self._set_structural(sprite=v, layers={})))
+        sprite_rel = char.sprites.get(block.get("sprite", ""), "") if char else ""
+        sheet = self.doc.sprite_sheet(sprite_rel)
+        if sheet is not None:  # a .psd expression: one tick box per layer, top layer first
+            overrides = block.get("layers") or {}
+            form.addRow("Layers", QLabel("Tick the parts to show"))
+            for layer in reversed(sheet.layers):
+                box = QCheckBox(layer.name)
+                box.setChecked(bool(overrides.get(layer.name, layer.visible)))
+                box.toggled.connect(lambda on, name=layer.name: self._toggle_layer(sheet, name, on))
+                form.addRow("", box)
 
         pos = block.get("pos", "center")
         named = [(position_label(n).capitalize(), n) for n in POSITIONS]
@@ -227,6 +238,14 @@ class BlockInspector(QScrollArea):
         layout.addWidget(self._note("Tip: you can also drag the character on the stage. Height lifts it up off "
                                     "the bottom of the screen, and a negative height moves it down, so a big "
                                     "size can show only the upper half of the body. Size 100% is the picture as drawn."))
+
+    def _toggle_layer(self, sheet, name: str, on: bool) -> None:
+        """Store every layer's on/off state on the step, changing only the one that was ticked."""
+        block = self.doc.project.scenes[self.scene_id].blocks[self.index]
+        current = block.get("layers") or {}
+        states = {layer.name: bool(current.get(layer.name, layer.visible)) for layer in sheet.layers}
+        states[name] = on
+        self._set(layers=states)
 
     def _build_effect(self, block, form, layout) -> None:
         form.addRow("Character", self._combo(self._char_items(), block.get("char", ""),

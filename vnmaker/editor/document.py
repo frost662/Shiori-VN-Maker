@@ -180,6 +180,34 @@ class Document(QObject):
         ext = Path(rel).suffix.lower()
         return "image" if ext in IMAGE_EXTS else "audio" if ext in AUDIO_EXTS else "font" if ext in FONT_EXTS_SET else ""
 
+    def import_psd(self, source: Path) -> str:
+        """Make a layered sprite from a .psd under assets/layered/ and return its manifest's path."""
+        from ..layers import MANIFEST
+        from ..psd_import import import_psd
+
+        source = Path(source)
+        if source.suffix.lower() != ".psd":
+            raise ProjectError(f"{source.name} is not a .psd file")
+        base = self.project.root / "assets" / "layered"
+        stem = re.sub(r"[^A-Za-z0-9_-]+", "_", source.stem).strip("_") or "sprite"
+        folder, n = base / stem, 2
+        while folder.exists():
+            folder = base / f"{stem}_{n}"
+            n += 1
+        import_psd(source, folder)
+        return (folder / MANIFEST).relative_to(self.project.root).as_posix()
+
+    def sprite_sheet(self, rel: str):
+        """The layers of a layered sprite, or None for a plain picture or a broken manifest."""
+        from ..layers import is_layered, load_sheet
+
+        if not is_layered(rel):
+            return None
+        try:
+            return load_sheet(self.project.asset_path(rel))
+        except (OSError, ValueError):
+            return None
+
     def import_asset(self, source: Path) -> str:
         """Copy a file into assets/ (never overwriting) and return its relative path."""
         source = Path(source)
