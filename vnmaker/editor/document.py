@@ -62,10 +62,11 @@ class Document(QObject):
 
     # ------------------------------------------------------------ construction
     @classmethod
-    def create_new(cls, folder: Path, title: str = "Untitled Story", version: str = "1.0") -> "Document":
+    def create_new(cls, folder: Path, title: str = "Untitled Story", version: str = "1.0",
+                   width: int = 1280, height: int = 720) -> "Document":
         folder = Path(folder)
         (folder / "assets").mkdir(parents=True, exist_ok=True)
-        project = Project(title=title, version=version, root=folder)
+        project = Project(title=title, version=version, width=width, height=height, root=folder)
         project.add_scene("start", "Start")
         doc = cls(project, folder / "story.vnproj")
         doc.set_dirty(True)

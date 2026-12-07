@@ -8,6 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QSettings, QSize, Qt
 from PySide6.QtWidgets import (
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -128,12 +129,16 @@ def rename_story(story: "StoryInfo", name: str, version: str) -> Path:
     return new_path
 
 
-def create_story(name: str, version: str) -> Document:
+# The screen sizes a new story can be made for: (width, height), first is the default.
+RESOLUTIONS = [(1280, 720), (1920, 1080), (2560, 1440)]
+
+
+def create_story(name: str, version: str, width: int = 1280, height: int = 720) -> Document:
     """Make Story/<name>/ with the editor's story file and an assets folder, and open it."""
     name, version = name.strip(), version.strip()
     folder = STORY_ROOT / name
     folder.mkdir(parents=True, exist_ok=True)
-    doc = Document.create_new(folder, name, version)
+    doc = Document.create_new(folder, name, version, width, height)
     doc.save()
     remember_story(doc.path)
     return doc
@@ -162,8 +167,12 @@ class NewStoryDialog(QDialog):
         self.name_edit.setPlaceholderText("For example: My Story")
         self.version_edit = QLineEdit("1.0")
         self.version_edit.setPlaceholderText("For example: 1.0")
+        self.resolution = QComboBox()
+        for width, height in RESOLUTIONS:
+            self.resolution.addItem(f"{width} × {height}", (width, height))
         form.addRow("Story name", self.name_edit)
         form.addRow("Version", self.version_edit)
+        form.addRow("Screen size", self.resolution)
         lay.addLayout(form)
         self.location = QLabel()
         self.location.setObjectName("dim")
@@ -188,6 +197,9 @@ class NewStoryDialog(QDialog):
     def values(self) -> tuple[str, str]:
         return self.name_edit.text().strip(), self.version_edit.text().strip()
 
+    def screen_size(self) -> tuple[int, int]:
+        return self.resolution.currentData()
+
     def _refresh(self) -> None:
         name, _version = self.values()
         problem = story_error(name, self.version_edit.text())
@@ -205,7 +217,7 @@ def ask_new_story(parent=None) -> Document | None:
     dialog = NewStoryDialog(parent)
     if dialog.exec() != QDialog.Accepted:
         return None
-    return create_story(*dialog.values())
+    return create_story(*dialog.values(), *dialog.screen_size())
 
 
 class EditStoryDialog(QDialog):
