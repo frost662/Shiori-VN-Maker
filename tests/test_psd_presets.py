@@ -101,9 +101,53 @@ def test_the_preset_dialog_offers_psd_pictures_and_returns_the_look(story, qapp)
 
     dialog._items["Eyes open"].setCheckState(0, Qt.Unchecked)
     dialog._items["Eyes closed"].setCheckState(0, Qt.Checked)
-    name, sprite, layers = dialog.values()
+    name, sprite, layers, framing = dialog.values()
     assert (name, sprite) == ("sad", "face")
     assert layers == {"Body": True, "Eyes open": False, "Eyes closed": True}
+    assert framing == {"pos": 0.5, "lift": 0, "scale": 100, "flip": False}
+
+
+def test_the_preset_dialog_framing_moves_the_preview_and_is_saved(story, qapp):
+    from PySide6.QtCore import QPointF
+
+    from vnmaker.editor.psd_presets import PresetDialog
+
+    project, doc = story
+    dialog = PresetDialog(doc, "ema")
+    dialog.size_box.setValue(200)
+    dialog.across_box.setValue(30)
+    dialog.lift_box.setValue(-50)
+    dialog.flip_box.setChecked(True)
+    entry = dialog.preview.entry
+    assert (entry.sprite, entry.pos, entry.lift, entry.scale, entry.flip) == ("face", 0.3, -0.5, 2.0, True)
+
+    # dragging the character places it: the point at the stage's centre gives Across 50 %
+    rect = dialog.preview.stage_rect()
+    dialog.preview._move_to(QPointF(rect.center().x(), rect.bottom() - rect.height() * 0.25))
+    assert dialog.across_box.value() == 50
+    assert dialog.lift_box.value() == 25
+
+    dialog.name.setText("sad")
+    *_rest, framing = dialog.values()
+    doc.add_preset("ema", "sad", "face", {"Body": True}, framing)
+    preset = project.characters["ema"].presets["sad"]
+    assert preset["pos"] == 0.5 and preset["lift"] == 25 and preset["scale"] == 200 and preset["flip"] is True
+
+
+def test_picking_a_preset_in_the_expression_picker_takes_its_framing(story, qapp):
+    from PySide6.QtWidgets import QComboBox
+
+    from vnmaker.editor.inspector import BlockInspector
+
+    project, doc = story
+    doc.add_preset("ema", "close", "face", {"Body": True},
+                   {"pos": 0.2, "lift": -80, "scale": 250, "flip": True})
+    ins = BlockInspector(doc)
+    ins.set_block("start", 0)
+    expression = [c for c in ins.findChildren(QComboBox) if c.findData("preset:close") >= 0][0]
+    expression.setCurrentIndex(expression.findData("preset:close"))
+    block = project.scenes["start"].blocks[0]
+    assert (block.get("pos"), block.get("lift"), block.get("scale"), block.get("flip")) == (0.2, -80, 250, True)
 
 
 def test_the_expression_picker_lists_presets_and_picking_one_sets_the_step(story, qapp):

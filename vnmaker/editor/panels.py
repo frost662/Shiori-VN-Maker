@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
+    QFrame,
+    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QInputDialog,
@@ -30,6 +32,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -332,40 +335,68 @@ class CharactersPanel(QWidget):
     def __init__(self, doc: Document):
         super().__init__()
         self.doc = doc
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
-        layout.addWidget(panel_header("Characters", "Add people, then drop their pictures on them as sprites."))
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(6, 6, 6, 6)
+        outer.addWidget(panel_header("Characters", "Add people, then drop their pictures on them as sprites."))
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+        scroll.setWidget(body)
+        outer.addWidget(scroll, 1)
+
+        # -- section 1: the people
+        people = QGroupBox("People")
+        box = QVBoxLayout(people)
         self.chars = QListWidget()
         _fit_names(self.chars)
         self.chars.setMaximumHeight(130)
         self.chars.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.chars.itemSelectionChanged.connect(self._refresh_sprites)
         self.chars.itemDoubleClicked.connect(lambda item: self.request_rename(item))
-        layout.addWidget(self.chars)
-        layout.addLayout(_buttons(("Add", self.request_add), ("Delete", self.request_delete),
-                                  ("Colour…", self.request_color)))
-        self.sprite_label = QLabel("Sprites (drop images here)")
-        layout.addWidget(self.sprite_label)
+        box.addWidget(self.chars)
+        box.addLayout(_buttons(("Add", self.request_add), ("Delete", self.request_delete),
+                               ("Colour…", self.request_color)))
+        layout.addWidget(people)
+
+        # -- section 2: the pictures of the chosen person
+        pictures = QGroupBox("Pictures")
+        box = QVBoxLayout(pictures)
+        self.sprite_label = QLabel("Drop images here, or add a .psd with Add sprite…")
+        self.sprite_label.setWordWrap(True)
+        box.addWidget(self.sprite_label)
         self.sprites = DragList(MIME_SPRITE, accept_files=True, accept_assets=True)
         self.sprites.setViewMode(QListWidget.IconMode)
         self.sprites.setIconSize(QSize(80, 100))
         self.sprites.setGridSize(QSize(104, 140))
         self.sprites.setResizeMode(QListWidget.Adjust)
         self.sprites.setWordWrap(True)
+        self.sprites.setMinimumHeight(190)
         self.sprites.files_dropped.connect(self.add_sprites_from_files)
         self.sprites.asset_dropped.connect(lambda rel: self.add_sprite_from_asset(rel))
         # sprites are renamed in a dialog: an in-place editor is too wide for the picture tiles
         self.sprites.itemDoubleClicked.connect(lambda _item: self.request_rename_sprite())
-        layout.addWidget(self.sprites, 1)
-        layout.addLayout(_buttons(("Add sprite…", self.request_add_sprite), ("Remove sprite", self.request_remove_sprite)))
-        self.preset_label = QLabel("PSD presets (saved looks of a .psd picture)")
-        layout.addWidget(self.preset_label)
+        box.addWidget(self.sprites)
+        box.addLayout(_buttons(("Add sprite…", self.request_add_sprite), ("Remove sprite", self.request_remove_sprite)))
+        layout.addWidget(pictures)
+
+        # -- section 3: saved looks of a .psd picture
+        looks = QGroupBox("PSD presets")
+        box = QVBoxLayout(looks)
+        self.preset_label = QLabel("Saved looks of a .psd picture (sad, happy, …). Pick one in the Show character step.")
+        self.preset_label.setWordWrap(True)
+        box.addWidget(self.preset_label)
         self.presets = QListWidget()
         self.presets.setMaximumHeight(96)
         self.presets.setSelectionMode(QAbstractItemView.SingleSelection)
-        layout.addWidget(self.presets)
-        layout.addLayout(_buttons(("Add PSD preset…", self.request_add_preset),
-                                  ("Delete preset", self.request_delete_preset)))
+        box.addWidget(self.presets)
+        box.addLayout(_buttons(("Add PSD preset…", self.request_add_preset),
+                               ("Delete preset", self.request_delete_preset)))
+        layout.addWidget(looks)
+        layout.addStretch(1)
         self._ids: list[str] = []
         doc.structure_changed.connect(self.refresh)
         doc.assets_changed.connect(self._refresh_sprites)
@@ -423,9 +454,9 @@ class CharactersPanel(QWidget):
         dialog = PresetDialog(self.doc, cid, self)
         if not dialog.exec():
             return
-        name, sprite, layers = dialog.values()
+        name, sprite, layers, framing = dialog.values()
         try:
-            self.doc.add_preset(cid, name, sprite, layers)
+            self.doc.add_preset(cid, name, sprite, layers, framing)
         except ProjectError as exc:
             _warn(self, "Can't add preset", str(exc))
 

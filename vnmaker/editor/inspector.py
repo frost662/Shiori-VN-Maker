@@ -208,7 +208,9 @@ class BlockInspector(QScrollArea):
             if value.startswith("preset:"):  # a saved look of a .psd picture
                 name = value[len("preset:"):]
                 preset = char.presets.get(name, {}) if char else {}
-                self._set_structural(preset=name, sprite=preset.get("sprite", ""), layers={})
+                framing = {"pos": 0.5, "lift": 0, "scale": 100, "flip": False}  # the look's own framing, if saved
+                framing.update({k: preset[k] for k in ("pos", "lift", "scale", "flip") if k in preset})
+                self._set_structural(preset=name, sprite=preset.get("sprite", ""), layers={}, **framing)
             else:
                 self._set_structural(preset="", sprite=value, layers={})
 

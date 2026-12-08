@@ -378,8 +378,10 @@ class Document(QObject):
             sprites[tag] = rel
         return tag
 
-    def add_preset(self, cid: str, name: str, sprite: str, layers: dict[str, bool]) -> str:
-        """Save a look of a .psd sprite (which layers are on) under a name."""
+    def add_preset(self, cid: str, name: str, sprite: str, layers: dict[str, bool],
+                   framing: dict | None = None) -> str:
+        """Save a look of a .psd sprite under a name: which layers are on, and optionally its
+        framing (pos, lift, scale, flip), which a Show character step takes over when it is picked."""
         char = self.project.characters[cid]
         name = name.strip()
         if not name:
@@ -387,7 +389,10 @@ class Document(QObject):
         if name in char.presets:
             raise ProjectError(f"{char.name} already has a preset called {name!r}")
         with self.edit():
-            char.presets[name] = {"sprite": sprite, "layers": {k: bool(v) for k, v in layers.items()}}
+            preset = {"sprite": sprite, "layers": {k: bool(v) for k, v in layers.items()}}
+            if framing:
+                preset.update({k: framing[k] for k in ("pos", "lift", "scale", "flip") if k in framing})
+            char.presets[name] = preset
         return name
 
     def remove_preset(self, cid: str, name: str) -> None:

@@ -64,8 +64,11 @@ SECTIONS: list[dict[str, Any]] = [
                 "Open the Characters panel (the person icon). Click Add, type a name, then drag a character picture "
                 "onto the Sprites box. A file named mira_smile.png becomes an expression called smile. A Photoshop "
                 "file (.psd) can also be added: every picture layer comes in, so one file can hold many expressions. "
-                "To save looks of a .psd, click Add PSD preset under the sprites, choose the picture, name the look (for "
-                "example sad, happy or neutral) and tick its layers. Then pick it by name in the Show character step. "
+                "The Characters panel is split into three boxes: People, Pictures (the sprites of the person you picked) and "
+                "PSD presets. To save a look of a .psd, click Add PSD preset, choose the picture, name the look (for "
+                "example sad, happy or neutral) and tick its layers. The preview on the right shows the picture on "
+                "the story's stage: drag the character to place it, or set Size, Across, Height and Mirror. Then pick "
+                "the look by name in the Show character step, and it takes its saved place and size. "
                 "Pick the layers to show in the Show character step. Layer opacity, blend modes, clipping masks, layer "
                 "masks and invert and solid colour layers are kept. Other adjustment layers (curves, levels, "
                 "hue and saturation and so on) are left out, and the editor lists them when the file is added.",
@@ -332,7 +335,7 @@ SECTIONS: list[dict[str, Any]] = [
                               "each scene starts with an empty stage, so show them again in every scene they appear in. "
                               "Hide character removes them from the stage."),
                 ("Expression", "Which sprite of the character to show. The list also has the character's PSD presets, "
-                               "marked (preset); picking one sets the picture and the layers saved in it."),
+                               "marked (preset); picking one sets the picture, the layers saved in it, and the place and size saved with it."),
                 ("Layers", "Only for a sprite made from a .psd file: the Photoshop layers as a tree. Click the arrow on a "
                            "group to fold or open it, and type in Find a layer to search. Tick a layer to show it, or "
                            "untick it to hide it; ticking or unticking a group switches all of its layers. All on, "
