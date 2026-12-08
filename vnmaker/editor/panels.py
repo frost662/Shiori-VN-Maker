@@ -809,6 +809,7 @@ class VariablesPanel(QWidget):
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(42)  # room for a dropdown with the theme's padding
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.Stretch)
         header.setSectionResizeMode(1, QHeaderView.Fixed)
@@ -861,6 +862,7 @@ class VariablesPanel(QWidget):
 
             combo = fit_combo(QComboBox())
             combo.setMinimumWidth(116)
+            combo.setMinimumHeight(32)
             for kind, label in VALUE_TYPES:
                 combo.addItem(label, kind)
             combo.setCurrentIndex([k for k, _ in VALUE_TYPES].index(value_type(value)))
