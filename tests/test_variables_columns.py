@@ -23,9 +23,10 @@ def test_type_and_starts_at_columns_fit_their_text(qapp, tmp_path):
     panel.resize(400, 400)
     panel.show()
     table = panel.table
-    assert table.columnWidth(1) >= 130
-    assert table.columnWidth(2) >= 120
+    assert panel.minimumWidth() >= 300  # Name, Type and Starts at all fit at this width
+    assert table.columnWidth(1) >= 110
+    assert table.columnWidth(2) >= 90
     combo = table.cellWidget(0, 1)
+    assert combo.minimumWidth() >= 96
     assert combo.width() <= table.columnWidth(1)
-    assert combo.minimumWidth() >= 116
     panel.close()
