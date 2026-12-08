@@ -814,9 +814,10 @@ class VariablesPanel(QWidget):
         header.setSectionResizeMode(0, QHeaderView.Stretch)
         header.setSectionResizeMode(1, QHeaderView.Fixed)
         header.setSectionResizeMode(2, QHeaderView.Fixed)
-        header.setMinimumSectionSize(110)  # room for "Starts at" and a type such as "Yes / no"
-        self.table.setColumnWidth(1, 132)
-        self.table.setColumnWidth(2, 124)
+        header.setMinimumSectionSize(60)
+        self.table.setColumnWidth(1, 112)
+        self.table.setColumnWidth(2, 92)
+        self.setMinimumWidth(300)  # Name, Type and Starts at all fit at this width
         self.table.setMinimumHeight(140)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.itemDoubleClicked.connect(self._double_clicked)
@@ -861,7 +862,7 @@ class VariablesPanel(QWidget):
             self.table.setItem(row, 0, name_item)
 
             combo = fit_combo(QComboBox())
-            combo.setMinimumWidth(116)
+            combo.setMinimumWidth(96)
             combo.setMinimumHeight(32)
             for kind, label in VALUE_TYPES:
                 combo.addItem(label, kind)
