@@ -28,10 +28,11 @@ from PySide6.QtWidgets import (
 )
 
 from ..model import auto_layout, scene_links
+from .theme import T
 
 NODE_W = 210
 NODE_H = 78
-EDGE_COLORS = {"jump": "#8a93a6", "choice": "#4f8cff", "if": "#e0a030"}
+EDGE_COLORS = {"jump": "faint", "choice": "accent", "if": "warn"}  # theme token names
 
 
 def _short(text: str, limit: int) -> str:
@@ -64,13 +65,13 @@ class _Node(QGraphicsRectItem):
         )
         self.setCursor(Qt.OpenHandCursor)
         if error:
-            edge = QColor("#e5484d")
+            edge = QColor(T.bad)
         elif start:
-            edge = QColor("#46a758")
+            edge = QColor(T.ok)
         else:
-            edge = QColor("#5b6b8c")
+            edge = QColor(T.faint)
         self.setPen(QPen(edge, 2.5 if (start or error) else 1.5))
-        self.setBrush(QBrush(QColor("#262a36")))
+        self.setBrush(QBrush(QColor(T.surface)))
         self.setZValue(1)
 
         head = QFont()
@@ -78,10 +79,10 @@ class _Node(QGraphicsRectItem):
         head.setBold(True)
         title_item = QGraphicsSimpleTextItem(_short(title, 24), self)
         title_item.setFont(head)
-        title_item.setBrush(QBrush(QColor("#f2f4f8")))
+        title_item.setBrush(QBrush(QColor(T.text)))
         title_item.setPos(12, 10)
         detail_item = QGraphicsSimpleTextItem(detail, self)
-        detail_item.setBrush(QBrush(QColor("#9aa4b8")))
+        detail_item.setBrush(QBrush(QColor(T.dim)))
         detail_item.setPos(12, 42)
 
     def itemChange(self, change, value):
@@ -109,7 +110,7 @@ class StoryMap(QWidget):
         self.doc = doc
         self.on_open = on_open
         self.canvas = QGraphicsScene(self)
-        self.canvas.setBackgroundBrush(QBrush(QColor("#171a22")))
+        self.canvas.setBackgroundBrush(QBrush(QColor(T.letterbox)))
         self.view = QGraphicsView(self.canvas)
         self.view.setRenderHint(QPainter.Antialiasing)
         self.view.setDragMode(QGraphicsView.RubberBandDrag)
@@ -180,7 +181,7 @@ class StoryMap(QWidget):
             b = self._nodes.get(link.target)
             if a is None or b is None or a is b:
                 continue
-            color = QColor(EDGE_COLORS.get(link.kind, "#8a93a6"))
+            color = QColor(getattr(T, EDGE_COLORS.get(link.kind, "faint")))
             start_c = a.sceneBoundingRect().center()
             end_c = b.sceneBoundingRect().center()
             start = _boundary(start_c, end_c)

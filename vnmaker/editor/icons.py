@@ -314,12 +314,21 @@ def _render(name: str, color: str, size: int) -> QPixmap:
     return pix
 
 
-def pixmap(name: str, color: str = T.dim, size: int = 20) -> QPixmap:
+def pixmap(name: str, color: str | None = None, size: int = 20) -> QPixmap:
+    return _pixmap(name, color or T.dim, size)
+
+
+@lru_cache(maxsize=1024)
+def _pixmap(name: str, color: str, size: int) -> QPixmap:
     return _render(name, color, size)
 
 
+def icon(name: str, color: str | None = None, size: int = 20) -> QIcon:
+    return _icon(name, color or T.dim, size)
+
+
 @lru_cache(maxsize=512)
-def icon(name: str, color: str = T.dim, size: int = 20) -> QIcon:
+def _icon(name: str, color: str, size: int) -> QIcon:
     """An icon that greys out by itself when its button is disabled."""
     out = QIcon()
     out.addPixmap(_render(name, color, size), QIcon.Normal)
@@ -327,8 +336,12 @@ def icon(name: str, color: str = T.dim, size: int = 20) -> QIcon:
     return out
 
 
+def icon_toggle(name: str, off: str | None = None, on: str | None = None, size: int = 22) -> QIcon:
+    return _icon_toggle(name, off or T.dim, on or T.text, size)
+
+
 @lru_cache(maxsize=128)
-def icon_toggle(name: str, off: str = T.dim, on: str = T.text, size: int = 22) -> QIcon:
+def _icon_toggle(name: str, off: str, on: str, size: int) -> QIcon:
     """Icon for checkable buttons: muted when off, bright when on."""
     out = QIcon()
     out.addPixmap(_render(name, off, size), QIcon.Normal, QIcon.Off)

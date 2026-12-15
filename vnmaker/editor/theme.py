@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from string import Template
 
+from PySide6.QtCore import QSettings
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication
 
@@ -205,3 +206,76 @@ def apply_theme(app: QApplication) -> None:
     font.setPointSize(10)
     app.setFont(font)
     app.setStyleSheet(stylesheet())
+
+
+# ---------------------------------------------------------------- light and dark
+# The dark values above are the default. Both sets are kept so the editor can switch;
+# the contrast of each set is checked in tests/test_theme.py.
+_DARK_TOKENS = {k: v for k, v in vars(T).items() if not k.startswith("_")}
+_DARK_CATEGORY = dict(CATEGORY)
+_LIGHT_TOKENS = {
+    "bg": "#eef1f7",
+    "panel": "#ffffff",
+    "surface": "#f4f6fb",
+    "surface_hi": "#e4e9f3",
+    "border": "#cfd5e3",
+    "text": "#1b2033",
+    "dim": "#4d5670",
+    "faint": "#5d6479",
+    "accent": "#3f63d8",
+    "accent_hi": "#2f52c4",
+    "accent_dim": "#dde5ff",
+    "on_accent": "#ffffff",
+    "ok": "#15803d",
+    "warn": "#a35a00",
+    "bad": "#c53030",
+    "letterbox": "#dfe3ec",
+}
+_LIGHT_CATEGORY = {
+    "say": "#3f63d8",
+    "effect": "#b8307c",
+    "choice": "#a35a00",
+    "bg": "#0f8a7a",
+    "show": "#15803d",
+    "hide": "#5b6478",
+    "set": "#6d4fd6",
+    "if": "#8b3fc4",
+    "jump": "#4f46c7",
+    "music": "#b8307c",
+    "sfx": "#c4333f",
+    "voice": "#0369a1",
+    "end": "#5b6478",
+}
+THEMES = ("dark", "light")
+_current_theme = "dark"
+
+
+def set_theme(name: str) -> None:
+    """Switch the colour tokens. Call before the editor's windows are built."""
+    global _current_theme
+    light = name == "light"
+    for key, value in (_LIGHT_TOKENS if light else _DARK_TOKENS).items():
+        setattr(T, key, value)
+    CATEGORY.clear()
+    CATEGORY.update(_LIGHT_CATEGORY if light else _DARK_CATEGORY)
+    _current_theme = "light" if light else "dark"
+
+
+def current_theme() -> str:
+    return _current_theme
+
+
+def saved_theme() -> str:
+    """The colours chosen last time, from the same settings as the story list. Dark if unknown."""
+    try:
+        value = QSettings("VNMaker", "Editor").value("theme", "dark")
+    except Exception:  # settings unavailable: keep the default
+        return "dark"
+    return "light" if value == "light" else "dark"
+
+
+def save_theme(name: str) -> None:
+    try:
+        QSettings("VNMaker", "Editor").setValue("theme", name)
+    except Exception:  # not saved this time; the editor still works
+        pass

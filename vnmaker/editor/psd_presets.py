@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine import StageEntry
+from .theme import T
 from ..layers import walk
 from ..render import Renderer
 from .document import Document
@@ -95,9 +96,9 @@ class StagePreview(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         rect = self.stage_rect()
-        painter.fillRect(self.rect(), QColor("#11131a"))
-        painter.fillRect(rect, QColor("#2a2f3d"))
-        painter.setPen(QPen(QColor("#4b5366"), 1))
+        painter.fillRect(self.rect(), QColor(T.letterbox))
+        painter.fillRect(rect, QColor(T.surface))
+        painter.setPen(QPen(QColor(T.border), 1))
         painter.drawRect(rect)
         painter.save()
         painter.translate(rect.topLeft())

@@ -351,6 +351,7 @@ class CharactersPanel(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)  # the sections fit the panel's width
         body = QWidget()
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -697,7 +698,7 @@ VALUE_TYPES = (("number", "Number"), ("bool", "Yes/no"), ("text", "Text"))
 DEFAULT_VALUE = {"number": 0, "bool": False, "text": ""}
 YES_WORDS = {"yes", "true", "on", "1"}
 NO_WORDS = {"no", "false", "off", "0"}
-STATUS_COLOURS = {"Unused": "#8a93a6", "Only read": "#e0a030", "In use": "#46a758"}
+STATUS_COLOURS = {"Unused": "faint", "Only read": "warn", "In use": "ok"}  # theme token names
 
 
 def value_type(value) -> str:
@@ -906,7 +907,7 @@ class VariablesPanel(QWidget):
         type_label = dict(VALUE_TYPES)[value_type(value)].lower()
         lines = [
             f"<b>{html.escape(name)}</b> is a {html.escape(type_label)} that starts at {html.escape(_shown(value))}.",
-            f"Status: <span style='color:{STATUS_COLOURS[status]}'><b>{status}</b></span>. "
+            f"Status: <span style='color:{getattr(T, STATUS_COLOURS[status])}'><b>{status}</b></span>. "
             f"Changed in {changes}, checked in {checks}, shown in {shows}.",
         ]
         if advice:

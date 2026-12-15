@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
 from ..model import PROJECT_EXT, Problem, Project, ProjectError, validate
 from .blocks import BLOCK_ICON, CATEGORY_COLORS, TYPE_LABELS, BlockList, build_add_menu
 from .icons import icon, icon_toggle
-from .theme import T, apply_theme
+from .theme import T, apply_theme, current_theme, save_theme, saved_theme, set_theme
 from .widgets import FlowLayout, chip, ghost_button
 from .projects import (
     SAMPLE,
@@ -371,6 +371,14 @@ class MainWindow(QMainWindow):
         self.play_button.setMenu(menu)
         bar.addWidget(self.play_button)
 
+    def _light_colours_toggled(self, on: bool) -> None:
+        save_theme("light" if on else "dark")
+        QMessageBox.information(
+            self, "Colours",
+            "The colours change the next time you open the editor, because the toolbar icons "
+            "are drawn when the editor starts.",
+        )
+
     def _refresh_health(self) -> None:
         problems = self.doc.problems()
         errors = sum(1 for p in problems if p.level == "error")
@@ -431,6 +439,13 @@ class MainWindow(QMainWindow):
         action(story, "Story version…", self.edit_version)
         action(story, "Game icon…", self.edit_game_icon)
         action(story, "Remove game icon", self.remove_game_icon)
+
+        view = self.menuBar().addMenu("&View")
+        self.light_colours = QAction("Light colours", self, checkable=True)
+        self.light_colours.setChecked(current_theme() == "light")
+        self.light_colours.setStatusTip("Use light colours. They apply the next time you open the editor.")
+        self.light_colours.toggled.connect(self._light_colours_toggled)
+        view.addAction(self.light_colours)
 
         help_menu = self.menuBar().addMenu("&Help")
         action(help_menu, "Tutorial…", self.show_tutorial, "F1")
@@ -705,6 +720,7 @@ class MainWindow(QMainWindow):
 
 def run_editor(path: str | Path | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
+    set_theme(saved_theme())
     apply_theme(app)
     doc: Document | None = None
     try:
