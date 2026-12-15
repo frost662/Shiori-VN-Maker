@@ -221,6 +221,19 @@ def test_nav_rail_switches_panels(win):
     assert win.nav_buttons[2].isChecked()
 
 
+def test_clicking_the_open_panel_again_folds_it_away(win):
+    win.show()
+    win._nav_clicked(1)  # Characters
+    assert win.side_panel.isVisible() and win.nav_buttons[1].isChecked()
+    win._nav_clicked(1)  # the same panel again: folded away
+    assert not win.side_panel.isVisible()
+    assert not any(b.isChecked() for b in win.nav_buttons)
+    assert win.left_column.maximumWidth() == win.rail_width
+    win._nav_clicked(3)  # any other panel opens it again
+    assert win.side_panel.isVisible() and win.nav_stack.currentWidget() is win.variables
+    assert win.left_column.maximumWidth() > win.rail_width
+
+
 def test_recent_stories_are_remembered(tmp_path):
     from PySide6.QtCore import QSettings
 

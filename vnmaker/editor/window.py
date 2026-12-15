@@ -55,6 +55,9 @@ from .stage import StageCanvas
 apply_dark_theme = apply_theme  # old name
 
 
+NO_LIMIT = 16777215  # Qt's largest widget size (QWIDGETSIZE_MAX), meaning no limit
+
+
 class ProblemsDialog(QDialog):
     """Lists what is wrong with the story; double-click jumps to the spot."""
 
@@ -114,7 +117,9 @@ class MainWindow(QMainWindow):
         self.nav_stack = QStackedWidget()
         rail = QFrame()
         rail.setObjectName("rail")
-        rail.setFixedWidth(78)
+        self.rail_width = 78
+        self.panel_width = 340
+        rail.setFixedWidth(self.rail_width)
         rail_layout = QVBoxLayout(rail)
         rail_layout.setContentsMargins(6, 10, 6, 10)
         rail_layout.setSpacing(4)
@@ -135,23 +140,25 @@ class MainWindow(QMainWindow):
             btn.setAutoExclusive(True)
             btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             btn.setCursor(Qt.PointingHandCursor)
-            btn.clicked.connect(lambda _=False, n=i: self.show_panel(n))
+            btn.setToolTip(f"{name}. Click again to fold the panel away.")
+            btn.clicked.connect(lambda _=False, n=i: self._nav_clicked(n))
             rail_layout.addWidget(btn)
             self.nav_buttons.append(btn)
             self.nav_stack.addWidget(panel)
         rail_layout.addStretch(1)
         self.nav_buttons[0].setChecked(True)
-        side_panel = QFrame()
-        side_panel.setObjectName("panel")
-        sp = QVBoxLayout(side_panel)
+        self.side_panel = QFrame()
+        self.side_panel.setObjectName("panel")
+        sp = QVBoxLayout(self.side_panel)
         sp.setContentsMargins(8, 8, 8, 8)
         sp.addWidget(self.nav_stack)
         left = QWidget()
+        self.left_column = left
         left_layout = QHBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
         left_layout.setSpacing(8)
         left_layout.addWidget(rail)
-        left_layout.addWidget(side_panel, 1)
+        left_layout.addWidget(self.side_panel, 1)
 
         self.stage = StageCanvas(doc)
         self.blocks = BlockList(doc)
@@ -242,6 +249,7 @@ class MainWindow(QMainWindow):
         rl.addWidget(self.inspector)
 
         root = QSplitter(Qt.Horizontal)
+        self.root_split = root
         root.addWidget(left)
         root.addWidget(centre)
         root.addWidget(right)
@@ -273,6 +281,33 @@ class MainWindow(QMainWindow):
     def show_panel(self, n: int) -> None:
         self.nav_stack.setCurrentIndex(n)
         self.nav_buttons[n].setChecked(True)
+        if not self.side_panel.isVisible():
+            self.side_panel.show()
+            self.left_column.setMaximumWidth(NO_LIMIT)
+            self._resize_columns(self.panel_width)
+
+    def _nav_clicked(self, n: int) -> None:
+        """Opening a panel shows it; clicking the panel that is already open folds it away."""
+        if self.side_panel.isVisible() and self.nav_stack.currentIndex() == n:
+            self.fold_panel()
+        else:
+            self.show_panel(n)
+
+    def _resize_columns(self, left_width: int) -> None:
+        """Give the left column ``left_width`` and the story whatever room is left."""
+        sizes = self.root_split.sizes()
+        total, right = sum(sizes), sizes[2]
+        self.root_split.setSizes([left_width, max(1, total - left_width - right), right])
+
+    def fold_panel(self) -> None:
+        """Hide the side panel so the story has the room. The rail stays, so any panel can be reopened."""
+        self.side_panel.hide()
+        self.left_column.setMaximumWidth(self.rail_width)
+        self._resize_columns(self.rail_width)
+        for button in self.nav_buttons:
+            button.setAutoExclusive(False)
+            button.setChecked(False)
+            button.setAutoExclusive(True)
 
     def nudge_block(self, delta: int) -> None:
         i = self.blocks.current_index()
