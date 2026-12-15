@@ -36,6 +36,22 @@ TYPE_LABELS = {
     "end": "The End",
 }
 CATEGORY_COLORS = CATEGORY
+# One line under a step's title in the editor: what the step does, in plain words.
+STEP_HINTS = {
+    "say": "Shows a line of dialogue or narration on the text box.",
+    "effect": "Shakes, pops, bounces or jumps a character on the stage.",
+    "choice": "Asks the reader a question and sends them to a step for each answer.",
+    "bg": "Changes the background picture behind the characters.",
+    "show": "Brings a character onto the stage, or changes their look and place.",
+    "hide": "Takes a character off the stage.",
+    "set": "Changes a variable, such as trust or money.",
+    "if": "Checks a variable and goes to another scene when the check passes.",
+    "jump": "Continues the story from another scene.",
+    "music": "Starts background music, or stops it.",
+    "sfx": "Plays a short sound once.",
+    "voice": "Plays a voice clip for the line that follows.",
+    "end": "Ends the story here.",
+}
 ADD_MENU_GROUPS = [
     ["say", "choice"],
     ["show", "hide", "bg", "effect"],

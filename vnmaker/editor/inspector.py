@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 from ..engine import coerce
 from ..effects import EFFECTS
 from ..model import COMPARATORS, POSITIONS, SET_OPS, ProjectError
-from .blocks import CMP_LABELS, SET_VERBS, TYPE_LABELS, describe, position_label
+from .blocks import CMP_LABELS, SET_VERBS, STEP_HINTS, TYPE_LABELS, describe, position_label
 from .document import AUDIO_EXTS, IMAGE_EXTS, Document
 from .icons import badge
 from .widgets import fit_combo
@@ -162,6 +162,15 @@ class BlockInspector(QScrollArea):
         title.setObjectName("h2")
         head.addWidget(title, 1)
         layout.addLayout(head)
+        scene = self.doc.project.scenes.get(self.scene_id)
+        where = QLabel(f"Step {self.index + 1} of {len(scene.blocks)} in {scene.name or self.scene_id}")
+        where.setObjectName("faint")
+        layout.addWidget(where)
+        hint = QLabel(STEP_HINTS.get(block.type, ""))
+        hint.setWordWrap(True)
+        hint.setObjectName("faint")
+        layout.addWidget(hint)
+        layout.addSpacing(6)
         form = QFormLayout()
         form.setRowWrapPolicy(QFormLayout.WrapAllRows)
         form.setVerticalSpacing(4)
