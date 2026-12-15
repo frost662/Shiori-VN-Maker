@@ -192,6 +192,18 @@ def _buttons(*pairs: tuple[str, object]) -> QHBoxLayout:
     return row
 
 
+PANEL_MARGIN = 6  # space between a side panel's edge and its contents
+PANEL_SPACING = 8  # space between the parts of a side panel (header, list, buttons, ...)
+
+
+def panel_layout(panel: QWidget) -> QVBoxLayout:
+    """The main column of a side panel: same margins and spacing in every panel."""
+    layout = QVBoxLayout(panel)
+    layout.setContentsMargins(PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN)
+    layout.setSpacing(PANEL_SPACING)
+    return layout
+
+
 def panel_header(title: str, hint: str = "") -> QWidget:
     """Title plus a one-line hint, used at the top of every side panel."""
     box = QWidget()
@@ -226,8 +238,7 @@ class ScenesPanel(QWidget):
     def __init__(self, doc: Document):
         super().__init__()
         self.doc = doc
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout = panel_layout(self)
         layout.addWidget(panel_header("Scenes", "The chapters of your story. Double-click a name to rename it."))
         self.list = QListWidget()
         _fit_names(self.list)
@@ -335,8 +346,7 @@ class CharactersPanel(QWidget):
     def __init__(self, doc: Document):
         super().__init__()
         self.doc = doc
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(6, 6, 6, 6)
+        outer = panel_layout(self)
         outer.addWidget(panel_header("Characters", "Add people, then drop their pictures on them as sprites."))
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -344,7 +354,7 @@ class CharactersPanel(QWidget):
         body = QWidget()
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(10)
+        layout.setSpacing(PANEL_SPACING)
         scroll.setWidget(body)
         outer.addWidget(scroll, 1)
 
@@ -592,8 +602,7 @@ class AssetsPanel(QWidget):
     def __init__(self, doc: Document):
         super().__init__()
         self.doc = doc
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout = panel_layout(self)
         layout.addWidget(panel_header("Files", "Drop pictures and sounds here from Explorer, then drag them onto the stage. Double-click a name to rename it."))
         top = QHBoxLayout()
         top.addWidget(QLabel("Show"))
@@ -792,8 +801,7 @@ class VariablesPanel(QWidget):
         super().__init__()
         self.doc = doc
         self._rows: list[str] = []  # variable name for each table row, in order
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout = panel_layout(self)
         layout.addWidget(panel_header(
             "Variables",
             "Things the story remembers, such as trust or money. Use them in If steps, choices and as {name} in dialogue.",
